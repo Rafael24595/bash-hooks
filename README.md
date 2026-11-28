@@ -47,7 +47,7 @@ Start from the [configuration template](https://github.com/Rafael24595/bash-hook
 | `1` | Initial format. Used when `schema` is not specified. |
 | `2` | Adds [inline scripts](#inline-scripts). |
 
-`schema` must be an integer. If it is newer than the one supported by the installer, the build fails without changing the existing hook; run `bash-hooks --update` to get a newer installer.
+`schema` must be a positive integer. If it is newer than the one supported by the installer, the build fails without changing the existing hook; run `bash-hooks --update` to get a newer installer.
 
 `bash-hooks --version` shows the highest schema supported by the installer.
 
