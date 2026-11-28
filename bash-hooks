@@ -320,8 +320,8 @@ config_require_supported_schema() {
     local SCHEMA
     SCHEMA=$(config_schema)
 
-    if [[ ! "$SCHEMA" =~ ^[0-9]+$ ]]; then
-        exit_error "Invalid schema '$SCHEMA' in '$INPUT_FILE': it must be an integer."
+    if [[ ! "$SCHEMA" =~ ^[1-9][0-9]*$ ]]; then
+        exit_error "Invalid schema '$SCHEMA' in '$INPUT_FILE': it must be a positive integer."
     fi
 
     if (( SCHEMA > SUPPORTED_SCHEMA )); then

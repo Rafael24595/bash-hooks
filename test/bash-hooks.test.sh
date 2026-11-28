@@ -653,7 +653,7 @@ EOF
     run_sut
 
     assert_status 1
-    assert_contains "$STDERR" "must be an integer" "stderr"
+    assert_contains "$STDERR" "positive integer" "stderr"
     assert_file_missing .git/hooks/pre-commit
 }
 
