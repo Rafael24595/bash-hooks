@@ -269,6 +269,7 @@ parse_arguments() {
 declare -A CONFIG_LISTS=(
     [local]="local_scripts"
     [remote]="remote_repos"
+    [sources]="local_sources"
 )
 
 declare -A CONFIG_INDEX
@@ -379,8 +380,10 @@ config_sources() {
     local REF_VAR
     local I
 
+    local REF_LIST="${CONFIG_LISTS[sources]}"
+
     for (( I = 0; ; I++ )); do
-        REF_VAR="cfg_local_sources_${I}_path"
+        REF_VAR="cfg_${REF_LIST}_${I}_path"
         if [[ ! -v $REF_VAR ]]; then
             break
         fi
