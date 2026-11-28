@@ -103,7 +103,7 @@ print_help() {
 
     echo -e "  System flags:"
     echo -e "   -h --help                    $YELLOW Help command. $RESET"
-    echo -e "   -v --version                 $YELLOW Shows the installer version and the project release it belongs to. $RESET"
+    echo -e "   -v --version                 $YELLOW Shows the installer version, the project release it belongs to and the highest supported schema. $RESET"
     echo -e "   -u --update[=<project-tag>]  $YELLOW Updates the installer from the given project release (see --version). Without a tag, it is updated from the main branch. $RESET"
 
     echo -e "\n  Build flags:"
