@@ -47,11 +47,26 @@ Start from the [configuration template](https://github.com/Rafael24595/bash-hook
 | `1` | Initial format. Used when `schema` is not specified. |
 | `2` | Adds [inline scripts](#inline-scripts). |
 
-`schema` must be an integer. If it is newer than the one supported by the installer, the build fails without changing the existing hook; run `bash-hooks --update` to get a newer installer.
+`schema` must be a positive integer. If it is newer than the one supported by the installer, the build fails without changing the existing hook; run `bash-hooks --update` to get a newer installer.
 
 `bash-hooks --version` shows the highest schema supported by the installer.
 
 Installers before 0.21.0 ignore `schema`, so they cannot reject newer files.
+
+#### Migrating to a newer schema
+
+`bash-hooks --schema` upgrades the input file to the highest schema supported by the installer, one version at a time, and prints what each version changed:
+
+```text
+$ bash-hooks --schema
+ - Schema 2: adds inline scripts
+
+Schema updated from 1 to 2 in './pre-commit-build.yml'.
+```
+
+- Only the top-level `schema` line is changed or added (before `hooks:`); comments are kept.
+- A file that already uses the supported schema is left untouched.
+- A file with a newer schema than the installer supports is rejected without changes.
 
 ### Common script fields
 
@@ -217,6 +232,12 @@ These options change an existing hook in place and do not need the configuration
 | `--pull=<script>:<tag>` | Downloads a remote script at the specified version. |
 | `--sync[=<tag>]` | Sets the tag of every `bash-hooks` remote script in the input file to the specified version, or to the latest version if no tag is provided. The input file is the one selected by `--workspace` and `--input`. |
 
+**Configuration file**
+
+| Option | Description |
+| --- | --- |
+| `--schema` | Migrates the input file to the highest schema supported by the installer. See [Migrating to a newer schema](#migrating-to-a-newer-schema). The input file is the one selected by `--workspace` and `--input`. |
+
 ### Exit codes
 
 | Exit code | Meaning |
@@ -256,6 +277,9 @@ Examples:
 
 # Point every bash-hooks remote script to the latest version
 ./bash-hooks --sync
+
+# Migrate the configuration file to the latest supported schema
+./bash-hooks --schema
 ```
 
 ## Testing
