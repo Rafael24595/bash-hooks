@@ -755,19 +755,6 @@ test_schema_migration_with_space_before_colon_keeps_a_single_key() {
     assert_file_contains pre-commit-build.yml "schema: 2"
 }
 
-test_schema_migration_keeps_crlf_line_endings() {
-    printf '# installer: x\r\n\r\nhooks:\r\n  local: {}\r\n' > pre-commit-build.yml
-
-    run_sut --schema
-
-    assert_status 0
-    assert_file_contains pre-commit-build.yml $'schema: 2\r'
-
-    if grep -qv $'\r$' pre-commit-build.yml; then
-        fail "some lines lost their CRLF ending"
-    fi
-}
-
 test_schema_migration_does_not_touch_nested_schema_keys() {
     printf 'hooks:\n  local:\n    scripts:\n      - id: a\n        schema: 1\n' > pre-commit-build.yml
 

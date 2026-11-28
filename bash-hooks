@@ -434,19 +434,13 @@ set_schema_line() {
     local SCHEMA=$1
 
     local SCHEMA_EXPR="^schema[[:space:]]*:[[:space:]]*[^[:space:]#]*"
-    
-
-    local EOL=""
-    if grep -q $'\r$' "$INPUT_FILE"; then
-        EOL=$'\r'
-    fi
 
     if grep -qE "${SCHEMA_EXPR}" "$INPUT_FILE"; then
         sed -i -E "s/${SCHEMA_EXPR}/schema: ${SCHEMA}/" "$INPUT_FILE"
     elif grep -qE '^hooks:' "$INPUT_FILE"; then
-        sed -i "0,/^hooks:/s//schema: ${SCHEMA}${EOL}\n${EOL}\n&/" "$INPUT_FILE"
+        sed -i "0,/^hooks:/s//schema: ${SCHEMA}\n\n&/" "$INPUT_FILE"
     else
-        sed -i "1i schema: ${SCHEMA}${EOL}\n${EOL}" "$INPUT_FILE"
+        sed -i "1i schema: ${SCHEMA}\n" "$INPUT_FILE"
     fi
 }
 

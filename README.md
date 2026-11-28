@@ -64,7 +64,7 @@ $ bash-hooks --schema
 Schema updated from 1 to 2 in './pre-commit-build.yml'.
 ```
 
-- Only the top-level `schema` line is changed or added (before `hooks:`); comments and line endings (LF or CRLF) are kept.
+- Only the top-level `schema` line is changed or added (before `hooks:`); comments are kept.
 - A file that already uses the supported schema is left untouched.
 - A file with a newer schema than the installer supports is rejected without changes.
 
