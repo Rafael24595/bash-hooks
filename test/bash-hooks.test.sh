@@ -366,7 +366,9 @@ EOF
 
     assert_status 0
     assert_file_contains .git/hooks/pre-commit "HOOK_INLINE_CHECK=true"
+
     run_hook || fail "hook failed although the inline script succeeded"
+
     assert_file_exists inline-ran
 }
 
@@ -385,6 +387,7 @@ EOF
     assert_status 0
 
     run_hook || fail "hook failed although the inline script succeeded"
+
     assert_file_exists first
     assert_file_exists second
 }
@@ -411,6 +414,7 @@ test_inline_script_exit_only_ends_that_script() {
     mkdir -p scripts
     printf '#!/bin/bash\ntouch after-ran\n' > scripts/after.sh
     chmod +x scripts/after.sh
+
     cat > pre-commit-build.yml <<'EOF'
 hooks:
   local:
@@ -539,6 +543,7 @@ EOF
 # a working one.
 test_build_with_invalid_inline_syntax_keeps_existing_hook() {
     given_existing_hook
+
     cat > pre-commit-build.yml <<'EOF'
 hooks:
   local:
