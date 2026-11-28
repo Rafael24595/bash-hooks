@@ -90,6 +90,7 @@ PULL_TARGET=""
 EXECUTE_SYNC=false
 SYNC_TAG=""
 
+EXECUTE_SCHEMA=false
 
 # --------- #
 # Functions #
@@ -121,6 +122,9 @@ print_help() {
     echo -e "\n  Remote flags:"
     echo -e "     --pull=<target/file:tag>   $YELLOW Downloads the specified remote script at the given version. Example: golang/sh/run-govulncheck.sh:0.6.3 $RESET"
     echo -e "     --sync[=<tag>]             $YELLOW Sets the tag of every bash-hooks remote script in the input file to the given version. If a version is not specified, the latest version is used. $RESET"
+    
+    echo -e "\n  Configuration file:"
+    echo -e "     --schema                   $YELLOW Migrates the input file to the highest schema supported by the installer (see --version). $RESET"
     echo ""
 }
 
@@ -256,6 +260,9 @@ parse_arguments() {
         --sync=*)
             EXECUTE_SYNC=true
             SYNC_TAG="${ARG#*=}"
+            ;;
+        --schema)
+            EXECUTE_SCHEMA=true
             ;;
         *)
             echo -e "${RED}\nError: unknown option: $ARG${RESET}"
@@ -410,6 +417,37 @@ config_sources() {
         
         printf '%s\n' "${!REF_VAR}"
     done
+}
+
+# ================== #
+# CONFIGURATION FILE #
+# ================== #
+
+# What each schema version changed. Every version up to SUPPORTED_SCHEMA
+# must be listed; a version whose change needs the file to be rewritten
+# also defines migrate_schema_<n>, which upgrades a file from n-1 to n.
+declare -A SCHEMA_CHANGES=(
+    [2]="adds inline scripts"
+)
+
+set_schema_line() {
+    local SCHEMA=$1
+
+    local SCHEMA_EXPR="^schema[[:space:]]*:[[:space:]]*[^[:space:]#]*"
+    
+
+    local EOL=""
+    if grep -q $'\r$' "$INPUT_FILE"; then
+        EOL=$'\r'
+    fi
+
+    if grep -qE "${SCHEMA_EXPR}" "$INPUT_FILE"; then
+        sed -i -E "s/${SCHEMA_EXPR}/schema: ${SCHEMA}/" "$INPUT_FILE"
+    elif grep -qE '^hooks:' "$INPUT_FILE"; then
+        sed -i "0,/^hooks:/s//schema: ${SCHEMA}${EOL}\n${EOL}\n&/" "$INPUT_FILE"
+    else
+        sed -i "1i schema: ${SCHEMA}${EOL}\n${EOL}" "$INPUT_FILE"
+    fi
 }
 
 # ========== #
@@ -1105,6 +1143,47 @@ action_sync() {
     echo -e "${GREEN}\nTags updated to $PROJECT_VERSION in $INPUT_FILE.${RESET}\n"
 }
 
+action_schema() {
+    config_load
+    config_require_supported_schema
+
+    echo -e "${BOLD}\nUpdating schema version...${RESET}"
+
+    local CURRENT
+    CURRENT=$(config_schema)
+
+    if (( CURRENT == SUPPORTED_SCHEMA )); then
+        echo -e "${GREEN}\n'$INPUT_FILE' already uses schema $SUPPORTED_SCHEMA.${RESET}\n"
+        return 0
+    fi
+
+    local VERSION
+    local STEP
+
+    local FIRST=true
+
+    for (( VERSION = CURRENT + 1; VERSION <= SUPPORTED_SCHEMA; VERSION++ )); do
+        if [[ -z "${SCHEMA_CHANGES[$VERSION]-}" ]]; then
+            exit_error "Schema $VERSION is not described in SCHEMA_CHANGES."
+        fi
+
+        if [[ "${FIRST}" == true ]]; then
+            FIRST=false && echo
+        fi
+
+        echo -e " - Schema $VERSION: ${SCHEMA_CHANGES[$VERSION]}"
+
+        STEP="migrate_schema_${VERSION}"
+        if declare -F "$STEP" > /dev/null; then
+            "$STEP"
+        fi
+    done
+
+    set_schema_line "$SUPPORTED_SCHEMA"
+
+    echo -e "${GREEN}\nSchema updated from $CURRENT to $SUPPORTED_SCHEMA in '$INPUT_FILE'.${RESET}\n"
+}
+
 action_status() {
     if (( ${#SCRIPT_STATES[@]} > 0 )); then
         set_script_states
@@ -1204,6 +1283,12 @@ main() {
     if [[ "$EXECUTE_SYNC" == true ]]; then
         resolve_input_file
         action_sync "$SYNC_TAG"
+        exit 0
+    fi
+
+    if [[ "$EXECUTE_SCHEMA" == true ]]; then
+        resolve_input_file
+        action_schema
         exit 0
     fi
 

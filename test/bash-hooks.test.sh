@@ -657,6 +657,25 @@ EOF
     assert_file_missing .git/hooks/pre-commit
 }
 
+test_zero_schema_is_rejected() {
+    write_stub_script scripts/ok.sh 0
+    cat > pre-commit-build.yml <<'EOF'
+schema: 0
+
+hooks:
+  local:
+    scripts:
+      - id: ok-check
+        path: ./scripts/ok.sh
+EOF
+
+    run_sut
+
+    assert_status 1
+    assert_contains "$STDERR" "positive integer" "stderr"
+    assert_file_missing .git/hooks/pre-commit
+}
+
 test_inline_script_requires_schema_2() {
     cat > pre-commit-build.yml <<'EOF'
 hooks:
@@ -679,6 +698,156 @@ test_version_shows_supported_schema() {
 
     assert_status 0
     assert_contains "$STDOUT" "schema " "stdout"
+}
+
+# ---------------- #
+# SCHEMA MIGRATION #
+# ---------------- #
+
+test_schema_migration_adds_schema_before_hooks() {
+    printf '# installer: x\n\nhooks:\n  local: {}\n' > pre-commit-build.yml
+
+    run_sut --schema
+
+    assert_status 0
+    assert_file_equals pre-commit-build.yml $'# installer: x\n\nschema: 2\n\nhooks:\n  local: {}'
+}
+
+test_schema_migration_updates_older_schema() {
+    printf 'schema: 1\n\nhooks:\n  local: {}\n' > pre-commit-build.yml
+
+    run_sut --schema
+
+    assert_status 0
+    assert_file_equals pre-commit-build.yml $'schema: 2\n\nhooks:\n  local: {}'
+    assert_contains "$STDOUT" "from 1 to 2" "stdout"
+}
+
+test_schema_migration_fills_empty_schema() {
+    printf 'schema:\n\nhooks:\n  local: {}\n' > pre-commit-build.yml
+
+    run_sut --schema
+
+    assert_status 0
+    assert_file_equals pre-commit-build.yml $'schema: 2\n\nhooks:\n  local: {}'
+}
+
+test_schema_migration_keeps_comment() {
+    printf 'schema: 1 # format version\n\nhooks:\n  local: {}\n' > pre-commit-build.yml
+
+    run_sut --schema
+
+    assert_status 0
+    assert_file_contains pre-commit-build.yml "schema: 2 # format version"
+}
+
+test_schema_migration_with_space_before_colon_keeps_a_single_key() {
+    printf 'schema : 1\n\nhooks:\n  local: {}\n' > pre-commit-build.yml
+
+    run_sut --schema
+
+    assert_status 0
+
+    local count
+    count=$(grep -c '^schema' pre-commit-build.yml)
+    (( count == 1 )) || fail "expected a single schema line, found $count"
+
+    assert_file_contains pre-commit-build.yml "schema: 2"
+}
+
+test_schema_migration_keeps_crlf_line_endings() {
+    printf '# installer: x\r\n\r\nhooks:\r\n  local: {}\r\n' > pre-commit-build.yml
+
+    run_sut --schema
+
+    assert_status 0
+    assert_file_contains pre-commit-build.yml $'schema: 2\r'
+
+    if grep -qv $'\r$' pre-commit-build.yml; then
+        fail "some lines lost their CRLF ending"
+    fi
+}
+
+test_schema_migration_does_not_touch_nested_schema_keys() {
+    printf 'hooks:\n  local:\n    scripts:\n      - id: a\n        schema: 1\n' > pre-commit-build.yml
+
+    run_sut --schema
+
+    assert_status 0
+    assert_file_contains pre-commit-build.yml "        schema: 1"
+    assert_file_contains pre-commit-build.yml $'schema: 2\n\nhooks:'
+}
+
+test_schema_migration_is_a_noop_when_up_to_date() {
+    printf 'schema: 2\n\nhooks:\n  local: {}\n' > pre-commit-build.yml
+
+    local before
+    before="$(<pre-commit-build.yml)"
+
+    run_sut --schema
+
+    assert_status 0
+    assert_contains "$STDOUT" "already uses schema 2" "stdout"
+    assert_file_equals pre-commit-build.yml "$before"
+}
+
+test_schema_migration_rejects_newer_schema() {
+    printf 'schema: 99\n\nhooks:\n  local: {}\n' > pre-commit-build.yml
+
+    local before
+    before="$(<pre-commit-build.yml)"
+
+    run_sut --schema
+
+    assert_status 1
+    assert_contains "$STDERR" "uses schema 99" "stderr"
+    assert_file_equals pre-commit-build.yml "$before"
+}
+
+test_schema_migration_enables_inline_scripts() {
+    cat > pre-commit-build.yml <<'EOF'
+hooks:
+  local:
+    scripts:
+      - id: inline-check
+        inline: |
+          touch inline-ran
+EOF
+    run_sut
+    assert_status 1
+
+    run_sut --schema
+    assert_status 0
+
+    run_sut
+    assert_status 0
+    run_hook || fail "hook failed although the inline script succeeded"
+    assert_file_exists inline-ran
+}
+
+test_schema_migration_describes_each_step() {
+    printf 'hooks:\n  local: {}\n' > pre-commit-build.yml
+
+    run_sut --schema
+
+    assert_status 0
+    assert_contains "$STDOUT" "Schema 2: adds inline scripts" "stdout"
+}
+
+# Raising SUPPORTED_SCHEMA without describing the new version must fail
+# instead of rewriting the number without migrating the file.
+test_schema_migration_fails_for_undescribed_version() {
+    sed -i 's/^SUPPORTED_SCHEMA=.*/SUPPORTED_SCHEMA=99/' "$SUT"
+    printf 'schema: 1\n\nhooks:\n  local: {}\n' > pre-commit-build.yml
+    
+    local before
+    before="$(<pre-commit-build.yml)"
+
+    run_sut --schema
+
+    assert_status 1
+    assert_contains "$STDERR" "is not described" "stderr"
+    assert_file_equals pre-commit-build.yml "$before"
 }
 
 # -------------- #
