@@ -66,8 +66,8 @@ run_sut() {
     run env PATH="$STUBS:$PATH" bash "$SUT" "$@"
 }
 
-# write_script <path> <exit code>
-write_script() {
+# write_stub_script <path> <exit code>
+write_stub_script() {
     local path=$1
     local code=$2
 
@@ -106,8 +106,8 @@ write_config() {
 
 # Workspace with one passing and one failing local script.
 given_workspace_with_scripts() {
-    write_script scripts/ok.sh 0
-    write_script scripts/ko.sh 1
+    write_stub_script scripts/ok.sh 0
+    write_stub_script scripts/ko.sh 1
     write_config pre-commit-build.yml "ok-check:./scripts/ok.sh" "ko-check:./scripts/ko.sh"
 }
 
@@ -165,7 +165,7 @@ PREVIOUS_HOOK=$'#!/bin/bash\necho previous hook'
 # ----- #
 
 test_build_generates_executable_hook() {
-    write_script scripts/ok.sh 0
+    write_stub_script scripts/ok.sh 0
     write_config pre-commit-build.yml "ok-check:./scripts/ok.sh"
 
     run_sut
@@ -178,7 +178,7 @@ test_build_generates_executable_hook() {
 }
 
 test_build_accepts_yaml_extension() {
-    write_script scripts/ok.sh 0
+    write_stub_script scripts/ok.sh 0
     write_config pre-commit-build.yaml "ok-check:./scripts/ok.sh"
 
     run_sut
@@ -188,7 +188,7 @@ test_build_accepts_yaml_extension() {
 }
 
 test_build_uses_input_flag() {
-    write_script scripts/ok.sh 0
+    write_stub_script scripts/ok.sh 0
     write_config custom.yml "ok-check:./scripts/ok.sh"
 
     run_sut --input=custom.yml
@@ -200,7 +200,7 @@ test_build_uses_input_flag() {
 test_build_resolves_input_and_output_inside_workspace() {
     mkdir sub
 
-    write_script sub/scripts/ok.sh 0
+    write_stub_script sub/scripts/ok.sh 0
     write_config sub/pre-commit-build.yml "ok-check:./scripts/ok.sh"
 
     run_sut --workspace=sub
@@ -211,8 +211,8 @@ test_build_resolves_input_and_output_inside_workspace() {
 }
 
 test_build_skips_disabled_scripts() {
-    write_script scripts/ok.sh 0
-    write_script scripts/ko.sh 1
+    write_stub_script scripts/ok.sh 0
+    write_stub_script scripts/ko.sh 1
     write_config pre-commit-build.yml "ok-check:./scripts/ok.sh" "ko-check:./scripts/ko.sh:disabled"
 
     run_sut
@@ -224,7 +224,7 @@ test_build_skips_disabled_scripts() {
 
 test_build_test_mode_does_not_touch_git_hook() {
     given_existing_hook
-    write_script scripts/ok.sh 0
+    write_stub_script scripts/ok.sh 0
     write_config pre-commit-build.yml "ok-check:./scripts/ok.sh"
 
     run_sut --test
@@ -293,7 +293,7 @@ test_build_with_invalid_yaml_keeps_existing_hook() {
 
 test_build_failing_midway_keeps_existing_hook() {
     given_existing_hook
-    write_script scripts/ok.sh 0
+    write_stub_script scripts/ok.sh 0
     write_config pre-commit-build.yml "ok-check:./scripts/ok.sh" "ghost:./scripts/ghost.sh"
 
     run_sut
@@ -304,7 +304,7 @@ test_build_failing_midway_keeps_existing_hook() {
 }
 
 test_successful_build_leaves_no_temporary_file() {
-    write_script scripts/ok.sh 0
+    write_stub_script scripts/ok.sh 0
     write_config pre-commit-build.yml "ok-check:./scripts/ok.sh"
 
     run_sut
@@ -328,7 +328,7 @@ test_state_change_leaves_no_temporary_file() {
 # -------------- #
 
 test_generated_hook_passes_when_scripts_succeed() {
-    write_script scripts/ok.sh 0
+    write_stub_script scripts/ok.sh 0
     write_config pre-commit-build.yml "ok-check:./scripts/ok.sh"
 
     run_sut
@@ -517,7 +517,7 @@ EOF
 }
 
 test_script_with_path_and_inline_fails() {
-    write_script scripts/ok.sh 0
+    write_stub_script scripts/ok.sh 0
     cat > pre-commit-build.yml <<'EOF'
 hooks:
   local:
