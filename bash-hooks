@@ -22,6 +22,8 @@ RESET="\033[0m"
 INSTALLER_NAME="$(basename "$0")"
 REMOTE_LOCATION=".remote-scripts"
 
+SUPPORTED_SCHEMA=2
+
 DEFAULT_HOOK_MODE="pre-commit"
 DEFAULT_INPUT_PATTERN="pre-commit-build.y*ml"
 DEFAULT_OUTPUT_FILE=".git/hooks/${DEFAULT_HOOK_MODE}"
@@ -164,7 +166,7 @@ parse_arguments() {
             exit 0
             ;;
         --version | -v)
-            echo "$INSTALLER_NAME $_VERSION (project $_PROJECT_VERSION)"
+            echo "$INSTALLER_NAME $_VERSION (project $_PROJECT_VERSION, schema ${SUPPORTED_SCHEMA})"
             echo "$_REPOSITORY"
             exit 0
             ;;
@@ -267,9 +269,9 @@ parse_arguments() {
 # ====== #
 
 declare -A CONFIG_LISTS=(
-    [local]="local_scripts"
-    [remote]="remote_repos"
-    [sources]="local_sources"
+    [local]="hooks_local_scripts"
+    [remote]="hooks_remote_repos"
+    [sources]="hooks_local_sources"
 )
 
 declare -A CONFIG_INDEX
@@ -280,7 +282,7 @@ config_validate() {
 
 config_load() {
     local ASSIGNMENTS
-    if ! ASSIGNMENTS=$(yq -o=shell '{"cfg": .hooks}' "$INPUT_FILE" 2>&1); then
+    if ! ASSIGNMENTS=$(yq -o=shell '{"cfg": .}' "$INPUT_FILE" 2>&1); then
         exit_error "Invalid YAML format: $ASSIGNMENTS"
     fi
 
@@ -308,6 +310,23 @@ config_load() {
             CONFIG_INDEX[$KEY]=$I
         done
     done
+}
+
+config_schema() {
+    printf '%s\n' "${cfg_schema:-1}"
+}
+
+config_require_supported_schema() {
+    local SCHEMA
+    SCHEMA=$(config_schema)
+
+    if [[ ! "$SCHEMA" =~ ^[0-9]+$ ]]; then
+        exit_error "Invalid schema '$SCHEMA' in '$INPUT_FILE': it must be an integer."
+    fi
+
+    if (( SCHEMA > SUPPORTED_SCHEMA )); then
+        exit_error "'$INPUT_FILE' uses schema $SCHEMA, but this installer supports up to $SUPPORTED_SCHEMA. Run '$INSTALLER_NAME --update' to get a newer installer."
+    fi
 }
 
 config_ids() {
@@ -909,6 +928,10 @@ load_local_scripts() {
             exit_error "Script '${SCRIPT_ID}' must define 'path' or 'inline'."
         fi
 
+        if [[ "$INLINE" != "null" ]] && (( $(config_schema) < 2 )); then
+            exit_error "Script '${SCRIPT_ID}' uses 'inline', which requires 'schema: 2' or later."
+        fi
+
         EXPECT=$(config_field local "$SCRIPT_ID" expect)
         RETURN=$(config_field local "$SCRIPT_ID" return)
 
@@ -1091,6 +1114,7 @@ action_status() {
 
 action_build() {
     config_load
+    config_require_supported_schema
 
     prepare_build_file
 

@@ -1,5 +1,7 @@
 # installer: https://github.com/Rafael24595/bash-hooks/blob/dev/bash-hooks
 
+schema: 2
+
 hooks:
   remote:
     repos:

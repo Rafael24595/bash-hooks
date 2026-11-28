@@ -354,6 +354,8 @@ test_generated_hook_fails_when_a_script_fails() {
 
 test_inline_script_runs() {
     cat > pre-commit-build.yml <<'EOF'
+schema: 2
+
 hooks:
   local:
     scripts:
@@ -374,6 +376,8 @@ EOF
 
 test_inline_script_runs_every_line() {
     cat > pre-commit-build.yml <<'EOF'
+schema: 2
+
 hooks:
   local:
     scripts:
@@ -394,6 +398,8 @@ EOF
 
 test_failing_inline_script_fails_hook() {
     cat > pre-commit-build.yml <<'EOF'
+schema: 2
+
 hooks:
   local:
     scripts:
@@ -416,6 +422,8 @@ test_inline_script_exit_only_ends_that_script() {
     chmod +x scripts/after.sh
 
     cat > pre-commit-build.yml <<'EOF'
+schema: 2
+
 hooks:
   local:
     scripts:
@@ -435,6 +443,8 @@ EOF
 
 test_inline_script_is_written_verbatim() {
     cat > pre-commit-build.yml <<'EOF'
+schema: 2
+
 hooks:
   local:
     scripts:
@@ -452,6 +462,8 @@ EOF
 
 test_inline_script_receives_args_and_flags() {
     cat > pre-commit-build.yml <<'EOF'
+schema: 2
+
 hooks:
   local:
     scripts:
@@ -473,6 +485,8 @@ EOF
 
 test_inline_script_in_block_mode() {
     cat > pre-commit-build.yml <<'EOF'
+schema: 2
+
 hooks:
   local:
     scripts:
@@ -490,6 +504,8 @@ EOF
 
 test_inline_state_can_be_toggled() {
     cat > pre-commit-build.yml <<'EOF'
+schema: 2
+
 hooks:
   local:
     scripts:
@@ -507,6 +523,8 @@ EOF
 
 test_script_without_path_or_inline_fails() {
     cat > pre-commit-build.yml <<'EOF'
+schema: 2
+
 hooks:
   local:
     scripts:
@@ -523,6 +541,8 @@ EOF
 test_script_with_path_and_inline_fails() {
     write_stub_script scripts/ok.sh 0
     cat > pre-commit-build.yml <<'EOF'
+schema: 2
+
 hooks:
   local:
     scripts:
@@ -545,6 +565,8 @@ test_build_with_invalid_inline_syntax_keeps_existing_hook() {
     given_existing_hook
 
     cat > pre-commit-build.yml <<'EOF'
+schema: 2
+
 hooks:
   local:
     scripts:
@@ -558,6 +580,105 @@ EOF
     assert_status 1
     assert_file_equals .git/hooks/pre-commit "$PREVIOUS_HOOK"
     assert_file_missing .git/hooks/pre-commit.tmp
+}
+
+# ------ #
+# SCHEMA #
+# ------ #
+
+test_config_without_schema_is_accepted() {
+    write_stub_script scripts/ok.sh 0
+    write_config pre-commit-build.yml "ok-check:./scripts/ok.sh"
+
+    run_sut
+
+    assert_status 0
+    assert_file_contains .git/hooks/pre-commit "HOOK_OK_CHECK=true"
+}
+
+test_supported_schema_is_accepted() {
+    cat > pre-commit-build.yml <<'EOF'
+schema: 2
+
+hooks:
+  local:
+    scripts:
+      - id: inline-check
+        inline: |
+          true
+EOF
+
+    run_sut
+
+    assert_status 0
+    assert_file_contains .git/hooks/pre-commit "HOOK_INLINE_CHECK=true"
+}
+
+test_newer_schema_is_rejected_and_keeps_existing_hook() {
+    given_existing_hook
+    write_stub_script scripts/ok.sh 0
+
+    cat > pre-commit-build.yml <<'EOF'
+schema: 99
+
+hooks:
+  local:
+    scripts:
+      - id: ok-check
+        path: ./scripts/ok.sh
+EOF
+
+    run_sut
+
+    assert_status 1
+    assert_contains "$STDERR" "uses schema 99" "stderr"
+    assert_contains "$STDERR" "--update" "stderr"
+    assert_file_equals .git/hooks/pre-commit "$PREVIOUS_HOOK"
+    assert_file_missing .git/hooks/pre-commit.tmp
+}
+
+test_non_integer_schema_is_rejected() {
+    write_stub_script scripts/ok.sh 0
+    
+    cat > pre-commit-build.yml <<'EOF'
+schema: abc
+
+hooks:
+  local:
+    scripts:
+      - id: ok-check
+        path: ./scripts/ok.sh
+EOF
+
+    run_sut
+
+    assert_status 1
+    assert_contains "$STDERR" "must be an integer" "stderr"
+    assert_file_missing .git/hooks/pre-commit
+}
+
+test_inline_script_requires_schema_2() {
+    cat > pre-commit-build.yml <<'EOF'
+hooks:
+  local:
+    scripts:
+      - id: inline-check
+        inline: |
+          true
+EOF
+
+    run_sut
+
+    assert_status 1
+    assert_contains "$STDERR" "requires 'schema: 2'" "stderr"
+    assert_file_missing .git/hooks/pre-commit
+}
+
+test_version_shows_supported_schema() {
+    run_sut --version
+
+    assert_status 0
+    assert_contains "$STDOUT" "schema " "stdout"
 }
 
 # -------------- #
