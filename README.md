@@ -49,7 +49,9 @@ Start from the [configuration template](https://github.com/Rafael24595/bash-hook
 
 `schema` must be an integer. If it is newer than the one supported by the installer, the build fails without changing the existing hook; run `bash-hooks --update` to get a newer installer.
 
-Installers released before the `schema` field ignore it, so they cannot reject newer files.
+`bash-hooks --version` shows the highest schema supported by the installer.
+
+Installers before 0.21.0 ignore `schema`, so they cannot reject newer files.
 
 ### Common script fields
 
@@ -173,14 +175,14 @@ By default, the `bash-hooks` script is located in the same workspace as the inst
 | Option | Description |
 | --- | --- |
 | `-h`, `--help` | Displays help. |
-| `-v`, `--version` | Displays the installer version and the project release it belongs to. |
+| `-v`, `--version` | Displays the installer version, the project release it belongs to and the highest configuration schema it supports. |
 | `-u`, `--update[=<project-tag>]` | Updates the installer from the given project release, or from the main branch if no tag is provided. |
 
 The installer and the project are versioned separately. `--update` expects a **project** release tag, which is the version shown in parentheses by `--version`:
 
 ```text
 $ bash-hooks --version
-bash-hooks 0.20.0 (project 0.25.0)
+bash-hooks 0.21.0 (project 0.26.0, schema 2)
 ```
 
 **Build**
