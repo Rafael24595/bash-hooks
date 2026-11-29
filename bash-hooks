@@ -3,8 +3,17 @@
 _VERSION="0.21.0"
 _PROJECT_VERSION="0.26.0"
 
-_REPOSITORY="https://github.com/Rafael24595/bash-hooks"
-_REMOTE_DATA="https://raw.githubusercontent.com/Rafael24595/bash-hooks/refs/heads/main/project.toml"
+_OWNER="Rafael24595"
+_REPOSITORY_NAME="bash-hooks"
+_LEGACY_REPOSITORY_NAME="hooks"
+
+_REPOSITORY_SLUG="${_OWNER}/${_REPOSITORY_NAME}"
+_OWNER_URL="https://github.com/${_OWNER}"
+
+_REPOSITORY="${_OWNER_URL}/${_REPOSITORY_NAME}"
+_RAW_REPOSITORY="https://raw.githubusercontent.com/${_REPOSITORY_SLUG}"
+
+_REMOTE_DATA="${_RAW_REPOSITORY}/refs/heads/main/project.toml"
 
 _CURRENT_LOCATION="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -1077,7 +1086,7 @@ action_update() {
         REFERENCE="tags/${VERSION}"
     fi
 
-    FILE_URL="https://raw.githubusercontent.com/Rafael24595/bash-hooks/refs/${REFERENCE}/${INSTALLER_NAME}"
+    FILE_URL="${_RAW_REPOSITORY}/refs/${REFERENCE}/${INSTALLER_NAME}"
 
     echo -e "\nUpdating installer to ${BOLD}${VERSION}${RESET} version from ${BOLD}'${FILE_URL}'${RESET}..."
 
@@ -1105,7 +1114,7 @@ action_pull() {
     local NAME="${URL##*/}"
     local TARGET="${URL%/*}"
 
-    local PROJECT="Rafael24595/bash-hooks"
+    local PROJECT="$_REPOSITORY_SLUG"
 
     local FILE_URL="https://raw.githubusercontent.com/${PROJECT}/refs/tags/${TAG}/${TARGET}/${NAME}"
 
