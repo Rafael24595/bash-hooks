@@ -1126,24 +1126,63 @@ action_pull() {
 action_sync() {
     local PROJECT_VERSION="$1"
 
+    local CONTENT
+
+    local RENAMED
+    local UPDATED
+
+    local MISPLACED
+
     echo -e "${BOLD}\nSyncing tags...${RESET}"
 
     if [[ -z "$PROJECT_VERSION" ]]; then
         echo -e "${BOLD}\nFetching project version from remote...\n${RESET}"
         echo -e "${YELLOW} - Remote source: $_REMOTE_DATA${RESET}"
 
-        if ! CONTENT=$(curl -sf "$_REMOTE_DATA") ; then
+        if ! CONTENT=$(curl -sf "$_REMOTE_DATA"); then
             exit_error "Failed to retrieve script from GitHub."
         fi
 
         PROJECT_VERSION=$(grep -A 5 '^\[project\]' <<< "$CONTENT" | grep '^version' | head -n 1 | cut -d'"' -f2)
     fi
 
-    echo -e "${YELLOW} - Detected version: $PROJECT_VERSION${RESET}"
+    if [[ ! "$PROJECT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        exit_error "Invalid project version '$PROJECT_VERSION'."
+    fi
 
-    sed -i "/origin: https:\/\/github.com\/Rafael24595\/bash-hooks/{n; s/tag: .*/tag: $PROJECT_VERSION/}" "$INPUT_FILE"
+    local OWNER_URL_REGEX=${_OWNER_URL//./\\.}
 
-    echo -e "${GREEN}\nTags updated to $PROJECT_VERSION in $INPUT_FILE.${RESET}\n"
+    local REPOSITORY_EXPR="s#\(origin: ${OWNER_URL_REGEX}/\)${_LEGACY_REPOSITORY_NAME}\([[:space:]]*\)\$#\1${_REPOSITORY_NAME}\2#"
+
+    local ORIGIN_REGEX="\#origin: ${OWNER_URL_REGEX}/${_REPOSITORY_NAME}[[:space:]]*\$#"
+    local TAG_EXPR='s/tag: [^[:space:]]*/tag: '"$PROJECT_VERSION"'/'
+
+    local VERSION_REGEX=${PROJECT_VERSION//./\\.}
+
+    echo -e "${YELLOW} - Detected version: $PROJECT_VERSION${RESET}\n"
+
+    RENAMED=$(sed -n "${REPOSITORY_EXPR}p" "$INPUT_FILE" | wc -l)
+    if (( RENAMED > 0 )); then
+        sed -i "$REPOSITORY_EXPR" "$INPUT_FILE"
+        echo -e "${GREEN} ✓ $RENAMED repositories renamed to 'bash-hooks'.${RESET}"
+    fi
+
+    UPDATED=$(sed -n "${ORIGIN_REGEX}{n; /tag: ${VERSION_REGEX}[[:space:]]*\$/!${TAG_EXPR}p}" "$INPUT_FILE" | wc -l)
+    if (( UPDATED > 0 )); then
+        sed -i "${ORIGIN_REGEX}{n; ${TAG_EXPR}}" "$INPUT_FILE"
+        echo -e "${GREEN} ✓ $UPDATED tags updated to version $PROJECT_VERSION.${RESET}"
+    fi
+
+    MISPLACED=$(sed -n "${ORIGIN_REGEX}{n; /^[[:space:]]*tag:/!p}" "$INPUT_FILE" | wc -l)
+    if (( MISPLACED > 0 )); then
+        echo -e "${YELLOW} ⚠ $MISPLACED bash-hooks scripts were not updated: 'tag' must be on the line right after 'origin'.${RESET}"
+    fi
+
+    if (( RENAMED == 0 && UPDATED == 0 && MISPLACED == 0 )); then
+        echo -e "${GREEN} ✓ Nothing to update: every bash-hooks script already uses $PROJECT_VERSION.${RESET}"
+    fi
+
+    echo ""
 }
 
 action_schema() {
