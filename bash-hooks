@@ -482,7 +482,7 @@ set_hook_variable() {
         return 1
     fi
 
-    if ! cp -p "$OUTPUT_FILE" "$TEMP_FILE"; then
+    if ! cp "$OUTPUT_FILE" "$TEMP_FILE"; then
         echo -e "${RED}Failed to update hook '$OUTPUT_FILE'.${RESET}"
         return 1
     fi
