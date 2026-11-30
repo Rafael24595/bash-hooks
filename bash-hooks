@@ -854,8 +854,6 @@ load_sources() {
             echo "source ${SOURCE}"
         } >> "$BUILD_FILE"
 
-        chmod +x "$SOURCE"
-
         COUNT_SOURCES=$((COUNT_SOURCES + 1))
         if [[ -n "$LIST_SOURCES" ]]; then
             LIST_SOURCES+=", "
