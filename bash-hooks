@@ -627,7 +627,7 @@ resolve_remote_sources() {
             fi
             LIST_SOURCES+="${GREEN}$FILE_SOURCE${RESET}"
         else
-            echo -e "Source found: ${FIX_SOURCE} [${GREEN}cached${RESET}]"
+            echo -e "Source found: ${FIX_SOURCE} [${GREEN}downloaded${RESET}]"
         fi
 
         local UPDATED_SOURCE="${REMOTE_LOCATION}/${FIX_SOURCE}"
@@ -734,7 +734,7 @@ block_add_local_sources() {
 
             LOADED_SOURCES["$FIX_SOURCE"]=1
         else
-            echo -e "Source found: ${FIX_SOURCE} [${GREEN}cached${RESET}]"
+            echo -e "Source found: ${FIX_SOURCE} [${GREEN}downloaded${RESET}]"
         fi
     done
 }
