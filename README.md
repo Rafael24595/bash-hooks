@@ -232,6 +232,12 @@ These options change an existing hook in place and do not need the configuration
 | `--pull=<script>:<tag>` | Downloads a remote script at the specified version. |
 | `--sync[=<tag>]` | Sets the tag of every `bash-hooks` remote script in the input file to the specified version, or to the latest version if no tag is provided. The input file is the one selected by `--workspace` and `--input`. |
 
+`--sync` only changes remote scripts whose `origin` is exactly `https://github.com/Rafael24595/bash-hooks`:
+
+- Scripts that still use the repository's former name (`https://github.com/Rafael24595/hooks`) are renamed to `bash-hooks` and synced too.
+- The `tag` of each script must be on the line right after its `origin`; scripts where it is not are reported and left unchanged.
+- The version must have the form `MAJOR.MINOR.PATCH`. An invalid version, or a latest version that cannot be read, fails without changing the file.
+
 **Configuration file**
 
 | Option | Description |

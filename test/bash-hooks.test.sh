@@ -1034,6 +1034,176 @@ test_single_then_global_state_flags_are_rejected() {
     assert_file_contains .git/hooks/pre-commit "HOOK_KO_CHECK=true"
 }
 
+# ---- #
+# SYNC #
+# ---- #
+
+BASH_HOOKS_URL="https://github.com/Rafael24595/bash-hooks"
+OLD_BASH_HOOKS_URL="https://github.com/Rafael24595/hooks"
+
+# write_sync_config <origin:tag>...
+write_sync_config() {
+    {
+        echo "hooks:"
+        echo "  remote:"
+        echo "    repos:"
+        
+        local entry
+        local origin
+        local tag
+
+        local i=0
+
+        for entry in "$@"; do
+            origin=${entry% *}
+            tag=${entry##* }
+
+            echo "      - id: repo-$i"
+            echo "        origin: $origin"
+            echo "        tag: $tag"
+            echo "        target: tools/sh"
+            echo "        name: repo-$i.sh"
+
+            i=$((i + 1))
+        done
+    } > pre-commit-build.yml
+}
+
+test_sync_updates_bash_hooks_tags() {
+    write_sync_config "$BASH_HOOKS_URL 1.0.0" "$BASH_HOOKS_URL 2.0.0"
+
+    run_sut --sync=9.9.9
+
+    assert_status 0
+    assert_contains "$STDOUT" "2 tags updated to version 9.9.9" "stdout"
+
+    if grep -q 'tag: [12]\.0\.0' pre-commit-build.yml; then
+        fail "some tags were not updated"
+    fi
+}
+
+test_sync_renames_old_repository() {
+    write_sync_config "$OLD_BASH_HOOKS_URL 1.0.0"
+
+    run_sut --sync=9.9.9
+
+    assert_status 0
+    assert_contains "$STDOUT" "1 repositories renamed" "stdout"
+
+    assert_file_contains pre-commit-build.yml "origin: $BASH_HOOKS_URL"
+    assert_file_contains pre-commit-build.yml "tag: 9.9.9"
+}
+
+test_sync_ignores_repositories_with_similar_names() {
+    write_sync_config \
+        "https://github.com/Rafael24595/hooks-extra 1.0.0" \
+        "https://github.com/Rafael24595/bash-hooks-extra 1.0.0" \
+        "https://github.com/someone/hooks 1.0.0"
+
+    local before
+    before="$(<pre-commit-build.yml)"
+
+    run_sut --sync=9.9.9
+
+    assert_status 0
+    assert_file_equals pre-commit-build.yml "$before"
+}
+
+test_sync_reports_nothing_to_update() {
+    write_sync_config "$BASH_HOOKS_URL 9.9.9"
+
+    local before
+    before="$(<pre-commit-build.yml)"
+
+    run_sut --sync=9.9.9
+
+    assert_status 0
+    assert_contains "$STDOUT" "Nothing to update" "stdout"
+    assert_not_contains "$STDOUT" "tags updated" "stdout"
+    assert_file_equals pre-commit-build.yml "$before"
+}
+
+test_sync_only_counts_changed_tags() {
+    write_sync_config "$BASH_HOOKS_URL 9.9.9" "$BASH_HOOKS_URL 1.0.0"
+
+    run_sut --sync=9.9.9
+
+    assert_status 0
+    assert_contains "$STDOUT" "1 tags updated" "stdout"
+}
+
+test_sync_warns_about_misplaced_tags() {
+    cat > pre-commit-build.yml <<EOF
+hooks:
+  remote:
+    repos:
+      - id: misplaced
+        origin: $BASH_HOOKS_URL
+        target: tools/sh
+        tag: 1.0.0
+        name: misplaced.sh
+EOF
+
+    run_sut --sync=9.9.9
+
+    assert_status 0
+    assert_contains "$STDOUT" "1 bash-hooks scripts were not updated" "stdout"
+    assert_not_contains "$STDOUT" "Nothing to update" "stdout"
+    assert_file_contains pre-commit-build.yml "tag: 1.0.0"
+}
+
+test_sync_rejects_invalid_version() {
+    write_sync_config "$BASH_HOOKS_URL 1.0.0"
+
+    local before
+    before="$(<pre-commit-build.yml)"
+
+    run_sut --sync=abc
+
+    assert_status 1
+    assert_contains "$STDERR" "Invalid project version 'abc'" "stderr"
+    assert_file_equals pre-commit-build.yml "$before"
+}
+
+test_sync_uses_remote_project_version() {
+    given_remote_script $'[project]\nname = "bash-hooks"\nversion = "7.7.7"'
+    write_sync_config "$BASH_HOOKS_URL 1.0.0"
+
+    run_sut --sync
+
+    assert_status 0
+    assert_contains "$STDOUT" "Detected version: 7.7.7" "stdout"
+    assert_file_contains pre-commit-build.yml "tag: 7.7.7"
+}
+
+test_sync_fails_when_remote_version_is_missing() {
+    given_remote_script $'[project]\nname = "bash-hooks"'
+    write_sync_config "$BASH_HOOKS_URL 1.0.0"
+
+    local before
+    before="$(<pre-commit-build.yml)"
+
+    run_sut --sync
+
+    assert_status 1
+    assert_contains "$STDERR" "Invalid project version" "stderr"
+    assert_file_equals pre-commit-build.yml "$before"
+}
+
+test_sync_fails_when_remote_is_unreachable() {
+    given_offline
+    write_sync_config "$BASH_HOOKS_URL 1.0.0"
+
+    local before
+    before="$(<pre-commit-build.yml)"
+
+    run_sut --sync
+
+    assert_status 1
+    assert_contains "$STDERR" "Failed to retrieve" "stderr"
+    assert_file_equals pre-commit-build.yml "$before"
+}
+
 # ------ #
 # UPDATE #
 # ------ #
