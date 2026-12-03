@@ -583,15 +583,37 @@ If none of `--project`, `--js`, `--ts` or `--install` is selected, all checks ar
 
 #### `run-npm-run.sh`
 
-Executes an npm script based on a configurable argument.
+Runs an npm script in one or more packages.
 
-**Arguments**
+**Usage**
 
-- Script name (e.g., `build`, `dev`, `test`).
+```text
+run-npm-run.sh [flags] <script> [script arguments]
+```
+
+Flags go first. The first argument that is not a flag is the npm script to run, and everything after it is passed to that script (as `npm run <script> -- <script arguments>`):
+
+```bash
+run-npm-run.sh --module=apps/web,libs/ui test --coverage
+```
+
+runs `npm run test -- --coverage` in `apps/web` and in `libs/ui`.
+
+**Flags**
+
+| Flag | Description |
+|---|---|
+| `--module=<path>`, `--m=<path>` | Runs the script in the given packages. See [Node packages](#node-packages). |
+| `--verbose`, `--v` | Shows the output of the script also when it succeeds; otherwise it is only shown on failure. |
+
+`--discover` is not supported: a package that should run the script is named with `--module`. For npm workspaces, a root script such as `npm run test --workspaces --if-present` runs it in every package.
+
+A package without `package.json`, or whose `package.json` does not define the script, fails. Without a script name, with an unknown flag, or with an invalid `--module` path, the script exits with code `2`.
 
 **Dependencies**
 
 - `node` — Tested with Node.js v18+, but should work with other versions ([Official website](https://nodejs.org/en)).
+- `npm` — 7.20 or later, for `npm pkg`.
 
 #### `run-eslint.sh`
 
