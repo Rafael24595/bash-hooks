@@ -137,6 +137,6 @@ assert_file_equals() {
     local expected=$2
 
     if [[ "$(<"$file")" != "$expected" ]]; then
-        fail "file '$file' does not have the expected content"
+        fail "file '$file' does not have the expected content:"$'\n'"$(diff <(printf '%s\n' "$expected") "$file")"
     fi
 }
