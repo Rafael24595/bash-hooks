@@ -7,7 +7,7 @@ hooks:
     repos:
       - id: check-go-context
         origin: https://github.com/Rafael24595/bash-hooks
-        tag: 0.27.0
+        tag: 0.28.0
         target: golang/sh
         name: check-go-context.sh
         store: true
@@ -18,7 +18,7 @@ hooks:
 
       - id: run-tests
         origin: https://github.com/Rafael24595/bash-hooks
-        tag: 0.27.0
+        tag: 0.28.0
         target: golang/sh
         name: run-tests.sh
         depends:
@@ -26,7 +26,7 @@ hooks:
 
       - id: check-large-files
         origin: https://github.com/Rafael24595/bash-hooks
-        tag: 0.27.0
+        tag: 0.28.0
         target: tools/sh
         name: check-large-files.sh
         args:
