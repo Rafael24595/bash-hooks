@@ -81,6 +81,17 @@ These fields are used by remote and local script entries:
 | `args` | Arguments passed to the script. |
 | `flags` | Flags passed to the script, specified without the `--` prefix. |
 
+The script receives the flags first, then the arguments, whatever their order in the file:
+
+```yaml
+args:
+  - test
+flags:
+  - module=apps/web
+```
+
+runs `script.sh --module=apps/web test`. A local script that reads its first argument as `$1` must take into account that, when flags are configured, `$1` is the first flag.
+
 ### Remote script fields
 
 | Field | Description |
