@@ -8,7 +8,7 @@ _DETAILS="Executes an npm script command based on a configurable argument."
 # shellcheck disable=SC1091
 source ./scripts/colors.sh
 
-# Ensure gofmt is available
+# Ensure npm is available
 if ! command -v npm &> /dev/null
 then
     echo -e "${RED}\nnpm could not be found. Please install npm to proceed.${RESET}"
