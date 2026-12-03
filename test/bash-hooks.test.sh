@@ -35,6 +35,12 @@ if ! SUT_SOURCE="$(resolve_sut "$@")"; then
     exit 2
 fi
 
+CURRENT_SCHEMA="$(sed -n 's/^SUPPORTED_SCHEMA=//p' "$SUT_SOURCE")"
+if [[ ! "$CURRENT_SCHEMA" =~ ^[0-9]+$ ]]; then
+    echo "Error: could not read SUPPORTED_SCHEMA from '$SUT_SOURCE'." >&2
+    exit 2
+fi
+
 # Set by setup for every test.
 SUT=""
 STUBS=""
@@ -710,7 +716,7 @@ test_schema_migration_adds_schema_before_hooks() {
     run_sut --schema
 
     assert_status 0
-    assert_file_equals pre-commit-build.yml $'# installer: x\n\nschema: 2\n\nhooks:\n  local: {}'
+    assert_file_equals pre-commit-build.yml $'# installer: x\n\nschema: '"$CURRENT_SCHEMA"$'\n\nhooks:\n  local: {}'
 }
 
 test_schema_migration_updates_older_schema() {
@@ -719,8 +725,8 @@ test_schema_migration_updates_older_schema() {
     run_sut --schema
 
     assert_status 0
-    assert_file_equals pre-commit-build.yml $'schema: 2\n\nhooks:\n  local: {}'
-    assert_contains "$STDOUT" "from 1 to 2" "stdout"
+    assert_file_equals pre-commit-build.yml $'schema: '"$CURRENT_SCHEMA"$'\n\nhooks:\n  local: {}'
+    assert_contains "$STDOUT" "from 1 to $CURRENT_SCHEMA" "stdout"
 }
 
 test_schema_migration_fills_empty_schema() {
@@ -729,7 +735,7 @@ test_schema_migration_fills_empty_schema() {
     run_sut --schema
 
     assert_status 0
-    assert_file_equals pre-commit-build.yml $'schema: 2\n\nhooks:\n  local: {}'
+    assert_file_equals pre-commit-build.yml $'schema: '"$CURRENT_SCHEMA"$'\n\nhooks:\n  local: {}'
 }
 
 test_schema_migration_keeps_comment() {
@@ -738,7 +744,7 @@ test_schema_migration_keeps_comment() {
     run_sut --schema
 
     assert_status 0
-    assert_file_contains pre-commit-build.yml "schema: 2 # format version"
+    assert_file_contains pre-commit-build.yml "schema: $CURRENT_SCHEMA # format version"
 }
 
 test_schema_migration_with_space_before_colon_keeps_a_single_key() {
@@ -752,7 +758,7 @@ test_schema_migration_with_space_before_colon_keeps_a_single_key() {
     count=$(grep -c '^schema' pre-commit-build.yml)
     (( count == 1 )) || fail "expected a single schema line, found $count"
 
-    assert_file_contains pre-commit-build.yml "schema: 2"
+    assert_file_contains pre-commit-build.yml "schema: $CURRENT_SCHEMA"
 }
 
 test_schema_migration_does_not_touch_nested_schema_keys() {
@@ -762,11 +768,11 @@ test_schema_migration_does_not_touch_nested_schema_keys() {
 
     assert_status 0
     assert_file_contains pre-commit-build.yml "        schema: 1"
-    assert_file_contains pre-commit-build.yml $'schema: 2\n\nhooks:'
+    assert_file_contains pre-commit-build.yml $'schema: '"$CURRENT_SCHEMA"$'\n\nhooks:'
 }
 
 test_schema_migration_is_a_noop_when_up_to_date() {
-    printf 'schema: 2\n\nhooks:\n  local: {}\n' > pre-commit-build.yml
+    printf 'schema: %s\n\nhooks:\n  local: {}\n' "$CURRENT_SCHEMA" > pre-commit-build.yml
 
     local before
     before="$(<pre-commit-build.yml)"
@@ -774,7 +780,7 @@ test_schema_migration_is_a_noop_when_up_to_date() {
     run_sut --schema
 
     assert_status 0
-    assert_contains "$STDOUT" "already uses schema 2" "stdout"
+    assert_contains "$STDOUT" "already uses schema $CURRENT_SCHEMA" "stdout"
     assert_file_equals pre-commit-build.yml "$before"
 }
 
