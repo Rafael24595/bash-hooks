@@ -197,12 +197,7 @@ By default, the `bash-hooks` script is located in the same workspace as the inst
 | `-v`, `--version` | Displays the installer version, the project release it belongs to and the highest configuration schema it supports. |
 | `-u`, `--update[=<project-tag>]` | Updates the installer from the given project release, or from the main branch if no tag is provided. |
 
-The installer and the project are versioned separately. `--update` expects a **project** release tag, which is the version shown in parentheses by `--version`:
-
-```text
-$ bash-hooks --version
-bash-hooks 0.21.0 (project 0.26.0, schema 2)
-```
+The installer and the project are versioned separately. `--update` expects a **project** release tag, which is the version shown in parentheses by `--version`.
 
 **Build**
 
