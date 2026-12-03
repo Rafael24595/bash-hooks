@@ -1,6 +1,6 @@
 #!/bin/bash
 
-_VERSION="0.22.0"
+_VERSION="0.23.0"
 _PROJECT_VERSION="0.27.0"
 
 _OWNER="Rafael24595"
@@ -31,7 +31,7 @@ RESET="\033[0m"
 INSTALLER_NAME="$(basename "$0")"
 REMOTE_LOCATION=".remote-scripts"
 
-SUPPORTED_SCHEMA=2
+SUPPORTED_SCHEMA=3
 
 DEFAULT_HOOK_MODE="pre-commit"
 DEFAULT_INPUT_PATTERN="pre-commit-build.y*ml"
@@ -437,6 +437,7 @@ config_sources() {
 # also defines migrate_schema_<n>, which upgrades a file from n-1 to n.
 declare -A SCHEMA_CHANGES=(
     [2]="adds inline scripts"
+    [3]="adds store and depends options"
 )
 
 set_schema_line() {
@@ -464,6 +465,15 @@ hook_variable_name() {
     SCRIPT_ID="${SCRIPT_ID//-/_}"
 
     echo "HOOK_${SCRIPT_ID}"
+}
+
+hook_result_name() {
+    local SCRIPT_ID="$1"
+
+    SCRIPT_ID="${SCRIPT_ID^^}"
+    SCRIPT_ID="${SCRIPT_ID//-/_}"
+
+    echo "RESULT_${SCRIPT_ID}"
 }
 
 set_hook_variable() {
@@ -544,7 +554,9 @@ BUILD_FILE=""
 BLOCK_CONTENT="#!/bin/bash"
 
 LAST_CONTENT=""
+
 declare -A LOADED_SOURCES
+declare -A STORED_RESULTS
 
 # ----- #
 # Files #
@@ -799,13 +811,75 @@ format_arguments() {
     printf '%s' "$RESULT"
 }
 
+validate_result_options() {
+    local SCRIPT_ID=$1
+    local EXPECT=$2
+    local RETURN=$3
+    local STORE=$4
+    local DEPENDS=$5
+
+    if [[ "$STORE" == "null" && -z "$DEPENDS" ]]; then
+        return
+    fi
+
+    if (( $(config_schema) < 3 )); then
+        exit_error "Script '${SCRIPT_ID}' uses 'store' or 'depends', which require 'schema: 3' or later."
+    fi
+
+    if [[ "$STORE" != "null" && "$STORE" != "true" && "$STORE" != "false" ]]; then
+        exit_error "Script '${SCRIPT_ID}' has an invalid 'store' value '${STORE}'; use true or false."
+    fi
+
+    if [[ "$STORE" == "true" ]] && [[ "$EXPECT" != "null" || "$RETURN" != "null" ]]; then
+        exit_error "Script '${SCRIPT_ID}' cannot combine 'store' with 'expect' or 'return'."
+    fi
+}
+
+format_depends() {
+    local SCRIPT_ID=$1
+    local DEPENDS=$2
+
+    local ENTRY
+    local STORED
+
+    local TARGET
+    local STATUS
+
+    local RESULT=""
+
+    for ENTRY in $DEPENDS; do
+        if [[ ! "$ENTRY" =~ ^([A-Za-z0-9_-]+)=([0-9]+)$ ]]; then
+            exit_error "Script '${SCRIPT_ID}' has an invalid dependency '${ENTRY}'; use '<id>=<exit code>'."
+        fi
+
+        TARGET=${BASH_REMATCH[1]}
+        STATUS=${BASH_REMATCH[2]}
+
+        STORED="${STORED_RESULTS[$TARGET]}"
+        if [[ -z "${STORED-}" ]]; then
+            exit_error "Script '${SCRIPT_ID}' depends on '${TARGET}', which is not an earlier script with 'store: true'."
+        fi
+
+        RESULT+="${RESULT:+ && }[[ \"\${${STORED}-}\" == ${STATUS} ]]"
+    done
+
+    printf '%s' "$RESULT"
+}
+
 write_script_invocation() {
     local SCRIPT_ID=$1
     local COMMAND=$2
     local EXPECT=$3
     local RETURN=$4
+    local STORE=$5
+    local DEPENDS=$6
 
     local HOOK_NAME
+    local RESULT_NAME
+
+    local CONDITION
+    local DEPENDS_CONDITION
+
     local LOG_DIRECTION="ne"
     local LOG_RETURN=1
 
@@ -818,23 +892,48 @@ write_script_invocation() {
     fi
 
     HOOK_NAME=$(hook_variable_name "$SCRIPT_ID")
+    RESULT_NAME=$(hook_result_name "$SCRIPT_ID")
+
+    DEPENDS_CONDITION=$(format_depends "$SCRIPT_ID" "$DEPENDS") || exit 1
+
+    CONDITION="[[ \"\${${HOOK_NAME}}\" == true ]]"
+    CONDITION+="${DEPENDS_CONDITION:+ && $DEPENDS_CONDITION}"
 
     {
         echo
         echo -e "${HOOK_NAME}=true"
-        echo -e "if [[ \"\${$HOOK_NAME}\" == true ]]; then"
+        echo -e "if ${CONDITION}; then"
         echo -e "  printf \"\${BOLD}\\\\nExecuting '${SCRIPT_ID}' script...\${RESET}\\\\n\""
+        echo
         printf '  %s\n' "$COMMAND"
-        echo -e "  EXIT_CODE=\$?"
-        echo -e "  if [[ \$EXIT_CODE -eq 2 ]]; then"
+        echo -e "  ${RESULT_NAME}=\$?"
+        echo -e "  if [[ \$${RESULT_NAME} -eq 2 ]]; then"
         echo -e "      exit 1"
         echo -e "  fi"
-        echo -e "  if [[ \$EXIT_CODE -${LOG_DIRECTION} 0 ]]; then"
-        echo -e "      exit ${LOG_RETURN}"
-        echo -e "  fi"
+        echo
+        if [[ "$STORE" == "true" ]]; then
+            echo -e "  printf \"\${YELLOW}\\\\nResult of '${SCRIPT_ID}': \$${RESULT_NAME}.\${RESET}\\\\n\""
+        else
+            echo -e "  if [[ \$${RESULT_NAME} -${LOG_DIRECTION} 0 ]]; then"
+            echo -e "      exit ${LOG_RETURN}"
+            echo -e "  fi"
+        fi
+        echo
         echo -e "  printf \"\${BOLD}\\\\n <-----------------> \\\\n\${RESET}\""
+
+        if [[ -n "$DEPENDS_CONDITION" ]]; then
+            echo -e "elif [[ \"\${${HOOK_NAME}}\" == true ]]; then"
+            echo -e "  printf \"\${YELLOW}\\\\nSkipping '${SCRIPT_ID}': dependencies not met (${DEPENDS}).\${RESET}\\\\n\""
+            
+            echo -e "  printf \"\${BOLD}\\\\n <-----------------> \\\\n\${RESET}\""
+        fi
+
         echo -e "fi"
     } >> "$BUILD_FILE"
+
+    if [[ "$STORE" == "true" ]]; then
+        STORED_RESULTS[$SCRIPT_ID]=$RESULT_NAME
+    fi
 }
 
 # ------- #
@@ -888,6 +987,9 @@ load_remote_scripts() {
         EXPECT=$(config_field remote "$REPO_ID" expect)
         RETURN=$(config_field remote "$REPO_ID" return)
 
+        STORE=$(config_field remote "$REPO_ID" store)
+        DEPENDS=$(config_list_field remote "$REPO_ID" depends)
+
         FLAGS=$(config_list_field remote "$REPO_ID" flags)
         ARGS=$(config_list_field remote "$REPO_ID" args)
 
@@ -895,7 +997,7 @@ load_remote_scripts() {
 
         FILE_URL=""
 
-        if [[ $NAME != *.sh ]]; then
+        if [[ "$NAME" != *.sh ]]; then
             exit_error "Only Bash scripts are supported so far."
         fi
 
@@ -906,6 +1008,8 @@ load_remote_scripts() {
         else
             exit_error "Currently, only GitHub repositories are supported."
         fi
+
+        validate_result_options "$REPO_ID" "$EXPECT" "$RETURN" "$STORE" "$DEPENDS"
 
         echo -e "\nReading ${BOLD}'${NAME}' script configuration${RESET}..."
 
@@ -933,7 +1037,7 @@ load_remote_scripts() {
 
         COMMAND+="${ARGUMENTS:+ $ARGUMENTS}" 
         
-        write_script_invocation "$REPO_ID" "$COMMAND" "$EXPECT" "$RETURN"
+        write_script_invocation "$REPO_ID" "$COMMAND" "$EXPECT" "$RETURN" "$STORE" "$DEPENDS"
 
         COUNT_REMOTE=$((COUNT_REMOTE + 1))
         if [[ -n "$LIST_REMOTE" ]]; then
@@ -977,10 +1081,15 @@ load_local_scripts() {
         EXPECT=$(config_field local "$SCRIPT_ID" expect)
         RETURN=$(config_field local "$SCRIPT_ID" return)
 
+        STORE=$(config_field local "$SCRIPT_ID" store)
+        DEPENDS=$(config_list_field local "$SCRIPT_ID" depends)
+
         FLAGS=$(config_list_field local "$SCRIPT_ID" flags)
         ARGS=$(config_list_field local "$SCRIPT_ID" args)
 
         ARGUMENTS=$(format_arguments "$FLAGS" "$ARGS")
+
+        validate_result_options "$SCRIPT_ID" "$EXPECT" "$RETURN" "$STORE" "$DEPENDS"
 
         echo -e "\nReading ${BOLD}'${SCRIPT_ID}' script${RESET}..."
 
@@ -1015,7 +1124,7 @@ load_local_scripts() {
             COMMAND=$(inline_command "$INLINE" "$ARGUMENTS")
         fi
 
-        write_script_invocation "$SCRIPT_ID" "$COMMAND" "$EXPECT" "$RETURN"
+        write_script_invocation "$SCRIPT_ID" "$COMMAND" "$EXPECT" "$RETURN" "$STORE" "$DEPENDS"
 
         echo -e "${GREEN}Script loadded successfully.${RESET}"
 

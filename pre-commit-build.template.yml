@@ -1,6 +1,6 @@
 # installer: https://github.com/Rafael24595/bash-hooks/blob/dev/bash-hooks
 
-schema: 2
+schema: 3
 
 hooks:
   remote:
@@ -10,8 +10,7 @@ hooks:
         tag: 0.27.0
         target: golang/sh
         name: check-go-context.sh
-        expect: false
-        return: true
+        store: true
         flags:
           - project
           - staged
@@ -22,6 +21,8 @@ hooks:
         tag: 0.27.0
         target: golang/sh
         name: run-tests.sh
+        depends:
+          - check-go-context=0
 
       - id: check-large-files
         origin: https://github.com/Rafael24595/bash-hooks
@@ -35,9 +36,13 @@ hooks:
     scripts:
       - id: run-formatter
         path: ./golang/sh/run-formatter.sh
+        depends:
+          - check-go-context=0
 
       - id: run-linter
         path: ./golang/sh/run-linter.sh
+        depends:
+          - check-go-context=0
       
       - id: run-scripts-tests
         inline: |

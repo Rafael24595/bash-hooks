@@ -46,6 +46,7 @@ Start from the [configuration template](https://github.com/Rafael24595/bash-hook
 | --- | --- |
 | `1` | Initial format. Used when `schema` is not specified. |
 | `2` | Adds [inline scripts](#inline-scripts). |
+| `3` | Adds [`store` and `depends`](#store-and-depends). |
 
 `schema` must be a positive integer. If it is newer than the one supported by the installer, the build fails without changing the existing hook; run `bash-hooks --update` to get a newer installer.
 
@@ -73,6 +74,8 @@ These fields are used by remote and local script entries:
 | `return` | Configured return behavior: `true` for `1`, `false` for `0`. |
 | `args` | Arguments passed to the script. |
 | `flags` | Flags passed to the script, specified without the `--` prefix. |
+| `store` | Whether to keep the exit code for later scripts instead of evaluating it. See [Store and depends](#store-and-depends). |
+| `depends` | Conditions on stored exit codes that must be met for the script to run. See [Store and depends](#store-and-depends). |
 
 The script receives the flags first, then the arguments, whatever their order in the file:
 
@@ -131,6 +134,41 @@ Inline code is indented inside the generated hook, so heredocs (`<<EOF`) are not
 
 See the [configuration template](https://github.com/Rafael24595/bash-hooks/blob/main/pre-commit-build.template.yml) for a complete example.
 
+### Store and depends
+
+`store` and `depends` let the result of one script decide whether later scripts run.
+
+A script with `store: true` does not stop the hook when it fails. Its exit code is printed and kept, so that later scripts can depend on it. Exit code `2` still fails the hook, as for any other script.
+
+`depends` lists conditions as `<id>=<exit code>`. The script runs only if every listed script ran and exited with that code. Otherwise it is skipped with a message, and the hook continues:
+
+```yaml
+schema: 3
+
+hooks:
+  local:
+    scripts:
+      - id: check-staged
+        path: ./tools/sh/check-staged.sh
+        store: true
+        
+      - id: run-linter
+        path: ./sh/sh/run-linter.sh
+        depends:
+          - check-staged=0
+```
+
+Here `run-linter` runs only when `check-staged` exits with `0`, that is, when there are staged files.
+
+- A dependency must be an earlier script with `store: true`. Remote scripts are loaded before local ones, so a local script can depend on a remote one, but not the other way round.
+- The exit code must be a non-negative integer. Only exact matches are supported.
+- A script that is skipped because of `depends` does not store a result, even if it has `store: true`, so scripts that depend on it are skipped too.
+- A dependency disabled with `--disable` does not run and stores nothing, so the scripts that depend on it are skipped.
+- `store` cannot be combined with `expect` or `return`, because a stored result is not evaluated.
+- Both fields require `schema: 3` or later.
+
+The build fails, keeping the existing hook, if a dependency is malformed, refers to an unknown or later script, or refers to a script without `store: true`.
+
 ### Hook generation
 
 The hook is built in a temporary file next to the final one and only replaces the existing hook once the build succeeds and its syntax has been checked with `bash -n`. A failed build, for example because of an invalid configuration, a missing local script or a failed download, always keeps the previous hook.
@@ -146,6 +184,8 @@ Scripts can use the following exit codes to control hook execution:
 | `2` | Indicates an invalid argument or unsupported option. The hook immediately fails, regardless of the configured `expect` and `return` values. |
 
 Exit code `2` is reserved by `bash-hooks` for argument validation errors and should be used by scripts when receiving unknown or invalid options.
+
+Scripts with `store: true` are the exception for `0` and `1`: their exit code is kept for [`depends`](#store-and-depends) instead of determining the hook result.
 
 ## Global Installation
 
