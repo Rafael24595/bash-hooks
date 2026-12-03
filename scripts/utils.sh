@@ -1,3 +1,5 @@
+#!/bin/bash
+
 # module_label prints how a module is shown to people: "(root)" for the repository root,
 # its path otherwise.
 module_label() {
