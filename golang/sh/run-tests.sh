@@ -7,6 +7,9 @@ _DETAILS="Run all Go tests."
 # Import color codes from colors.sh
 # shellcheck disable=SC1091
 source ./scripts/colors.sh
+# Import color codes from utils.sh
+# shellcheck disable=SC1091
+source ./scripts/utils.sh
 # Import utility functions from math.sh
 # shellcheck disable=SC1091
 source ./tools/sh/math.sh

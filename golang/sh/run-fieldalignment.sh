@@ -7,6 +7,9 @@ _DETAILS="Run fieldalignment analysis tool."
 # Import color codes from colors.sh
 # shellcheck disable=SC1091
 source ./scripts/colors.sh
+# Import color codes from utils.sh
+# shellcheck disable=SC1091
+source ./scripts/utils.sh
 # Import utility functions from string.sh
 # shellcheck disable=SC1091
 source ./tools/sh/string.sh

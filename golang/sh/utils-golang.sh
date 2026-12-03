@@ -143,13 +143,3 @@ resolve_go_modules() {
 
     printf '%s\n' "${DECLARED[@]}" | sed -e 's|^\./||' -e 's|/*$||' -e 's|^$|.|' | awk '!seen[$0]++'
 }
-
-# module_label prints how a module is shown to people: "(root)" for the repository root,
-# its path otherwise.
-module_label() {
-    if [ "$1" = "." ]; then
-        printf '(root)\n'
-    else
-        printf '%s\n' "$1"
-    fi
-}
