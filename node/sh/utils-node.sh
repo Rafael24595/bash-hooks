@@ -1,6 +1,6 @@
 #!/bin/bash
 
-_VERSION="1.0.1"
+_VERSION="2.0.0"
 _PACKAGE="utils-node"
 _DETAILS="Contains some utils to manage Node contexts."
 
@@ -8,47 +8,160 @@ _DETAILS="Contains some utils to manage Node contexts."
 # shellcheck disable=SC1091
 source ./scripts/colors.sh
 
-ensure_node_project() {
-    if [ ! -f "package.json" ] && [ ! -f "yarn.lock" ] && [ ! -f "pnpm-lock.yaml" ]; then
-        echo -e "${YELLOW}\nNot a Node project: package.json, yarn.lock or pnpm-lock.yaml not found.${RESET}"
-        exit 1
-    fi
-}
-
 ensure_node_installed() {
-    if ! command -v node -v &> /dev/null; then
+    if ! command -v node &> /dev/null; then
         echo -e "${RED}\nNode is not installed or not found in your system's PATH. Please install Node to proceed.${RESET}"
         exit 1
     fi
 }
 
-ensure_ecmascript_staged() {
-    local TYPES=()
+ensure_node_project() {
+    local MODULES
+    local MODULE
 
-    while [[ $# -gt 0 ]]; do
-        case "$1" in
-            --js)
-              TYPES+=("*.js" "*.mjs" "*.cjs" "*.jsx")
-              ;;
-            --ts)
-              TYPES+=("*.ts" "*.mts" "*.cts" "*.tsx")
-              ;;
-            *)
-              echo -e "${RED}\nError: unknown option: $1${RESET}"
-              exit 2
-              ;;
-        esac
-        shift
-    done
+    MODULES="$1"
+    if [ "$MODULES" == "" ]; then
+        MODULES="."
+    fi
 
-    if [[ ${#TYPES[@]} -gt 0 ]]; then
-        staged_go_files=$(git diff --cached --name-only -- "${TYPES[@]}")
-        if [ -z "$staged_go_files" ]; then
-            echo -e "${YELLOW}\nNo Ecmascript ${TYPES[*]} files are staged.${RESET}"
+    while IFS= read -r MODULE; do
+        if [ ! -f "${MODULE}/package.json" ]; then
+            echo -e "${YELLOW}\nNot a Node project: package.json not found in ${MODULE}.${RESET}"
             exit 1
         fi
-    else
-        echo -e "${RED}\nNo file type specified (use --js, --ts, or both).${RESET}"
+    done <<< "$MODULES"
+}
+
+ensure_ecmascript_staged() {
+    local MODULES
+    local FILTERED
+
+    MODULES="$1"
+    if [ "$MODULES" == "" ]; then
+        MODULES="."
+    fi
+
+    shift
+
+    FILTERED=$(staged_node_packages "$MODULES" "$@") || exit $?
+
+    if [ -z "$FILTERED" ]; then
+        echo -e "${YELLOW}\nNo ECMAScript types files are staged in any of the specified modules.${RESET}"
         exit 1
     fi
+}
+
+discover_node_packages() {
+    local FILE
+    local DIR
+
+    while IFS= read -r -d '' FILE; do
+        DIR=$(dirname "$FILE")
+        if [[ "/$DIR/" == */node_modules/* ]]; then
+            continue
+        fi
+        printf '%s\n' "$DIR"
+    done < <(git ls-files -z -- ':(glob)**/package.json') | awk '!seen[$0]++'
+}
+
+discover_staged_node_packages() {
+    staged_node_packages "$(discover_node_packages)" "$@"
+}
+
+staged_node_packages() {
+    local MODULES
+    local TYPES=()
+
+    local FLAG
+    local FILE
+    local MODULE
+
+    local MANIFESTS=(
+        ':(glob)**/package.json'
+        ':(glob)**/package-lock.json'
+        ':(glob)**/npm-shrinkwrap.json'
+        ':(glob)**/yarn.lock'
+        ':(glob)**/pnpm-lock.yaml'
+        ':(glob)**/bun.lock'
+        ':(glob)**/bun.lockb'
+    )
+
+    MODULES=$(printf '%s\n' "$1" | sed -e 's|^\./||' -e 's|/*$||' -e 's|^$|.|')
+
+    MODULES=$(printf '%s\n' "$MODULES" |
+        awk '{ print ($0 == "." ? 0 : length($0)) "\t" $0 }' |
+        sort -rn |
+        cut -f2- |
+        uniq)
+
+    shift
+
+    for FLAG in "$@"; do
+        case "$FLAG" in
+            --js)
+                TYPES+=("*.js" "*.mjs" "*.cjs" "*.jsx")
+                ;;
+            --ts)
+                TYPES+=("*.ts" "*.mts" "*.cts" "*.tsx")
+                ;;
+            *)
+                echo -e "${RED}\nError: unknown option: $1${RESET}" >&2
+                return 2
+                ;;
+        esac
+    done
+
+    if (( ${#TYPES[@]} == 0 )); then
+        echo -e "${RED}\nError: no file type specified (use --js, --ts, or both).${RESET}" >&2
+        return 2
+    fi
+
+    while IFS= read -r -d '' FILE; do
+        while IFS= read -r MODULE; do
+            if [ "$MODULE" = "." ] || [[ "$FILE" == "$MODULE/"* ]]; then
+                printf '%s\n' "$MODULE"
+                break
+            fi
+        done <<< "$MODULES"
+    done < <(git diff --cached --name-only -z --diff-filter=ACMRD -- "${TYPES[@]}" "${MANIFESTS[@]}") | sort -u
+}
+
+resolve_node_packages() {
+    local DISCOVER=$1
+    local DECLARED=("${@:2}")
+
+    local MODULE
+    local MODULES
+
+    if [[ "$DISCOVER" == true ]]; then
+        if (( ${#DECLARED[@]} > 0 )); then
+            echo -e "${RED}\nError: --discover cannot be used with --module${RESET}" >&2
+            return 2
+        fi
+
+        MODULES=$(discover_node_packages)
+        if [ -z "$MODULES" ]; then
+            echo -e "${YELLOW}\nNo Node packages found.${RESET}" >&2
+            return 1
+        fi
+
+        printf '%s\n' "$MODULES"
+        return 0
+    fi
+
+    if (( ${#DECLARED[@]} == 0 )); then
+        printf '.\n'
+        return 0
+    fi
+
+    for MODULE in "${DECLARED[@]}"; do
+        case "$MODULE" in
+            "" | /* | [A-Za-z]:* | *\\* | .. | ../* | */.. | */../*)
+                printf "${RED}\nError: invalid module path '%s': use a path inside the repository, with '/'${RESET}\n" "$MODULE" >&2
+                return 2
+                ;;
+        esac
+    done
+
+    printf '%s\n' "${DECLARED[@]}" | sed -e 's|^\./||' -e 's|/*$||' -e 's|^$|.|' | awk '!seen[$0]++'
 }

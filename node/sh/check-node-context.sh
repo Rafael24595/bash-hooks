@@ -46,12 +46,12 @@ echo -e "\nChecking Node context..."
 
 if [[ "$PROJECT" == true ]]; then
     echo -e "\nVerifying if this is a Node project..."
-    ensure_node_project && echo -e "${GREEN}\nNode project verified.${RESET}"
+    ensure_node_project "." && echo -e "${GREEN}\nNode project verified.${RESET}"
 fi
 
 if [[ ${#STAGED[@]} -gt 0 ]]; then
-    echo -e "\nChecking for staged Ecmascript ${STAGED[*]} files..."
-    ensure_ecmascript_staged "${STAGED[@]}" && echo -e "${GREEN}\nStaged Ecmascript ${STAGED[*]} files found.${RESET}"
+    echo -e "\nChecking for staged ECMAScript ${STAGED[*]} files..."
+    ensure_ecmascript_staged "." "${STAGED[@]}" && echo -e "${GREEN}\nStaged ECMAScript ${STAGED[*]} files found.${RESET}"
 fi
 
 if [[ "$INSTALL" == true ]]; then
