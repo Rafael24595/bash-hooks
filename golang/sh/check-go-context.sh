@@ -43,7 +43,7 @@ for FLAG in "$@"; do
     esac
 done
 
-if [[ "$PROJECT" != true ]] && [[ "$STAGED" != true ]] && [[ "$INSTALL" != true ]]; then
+if [[ "$INSTALL" != true ]] && [[ "$PROJECT" != true ]] && [[ "$STAGED" != true ]]; then
     INSTALL=true
     PROJECT=true
     STAGED=true
