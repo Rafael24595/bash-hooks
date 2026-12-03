@@ -480,7 +480,7 @@ EOF
     assert_status 0
 
     run_hook || fail "hook failed although the inline script succeeded"
-    assert_file_equals args.txt $'first\n--staged'
+    assert_file_equals args.txt $'--staged\nfirst'
 }
 
 test_inline_script_in_block_mode() {

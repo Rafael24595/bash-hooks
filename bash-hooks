@@ -779,20 +779,22 @@ inline_command() {
 }
 
 format_arguments() {
-    local ARGS=$1
-    local FLAGS=$2
+    local FLAGS=$1
+    local ARGS=$2
 
     local FLAG
     local RESULT
 
-    ARGS="${ARGS#"${ARGS%%[![:space:]]*}"}"
-    ARGS="${ARGS%"${ARGS##*[![:space:]]}"}"
-
-    RESULT="$ARGS"
+    RESULT=""
 
     for FLAG in $FLAGS; do
         RESULT+="${RESULT:+ }--${FLAG}"
     done
+
+    ARGS="${ARGS#"${ARGS%%[![:space:]]*}"}"
+    ARGS="${ARGS%"${ARGS##*[![:space:]]}"}"
+
+    RESULT+="${ARGS:+${RESULT:+ }$ARGS}"
 
     printf '%s' "$RESULT"
 }
@@ -886,10 +888,10 @@ load_remote_scripts() {
         EXPECT=$(config_field remote "$REPO_ID" expect)
         RETURN=$(config_field remote "$REPO_ID" return)
 
-        ARGS=$(config_list_field remote "$REPO_ID" args)
         FLAGS=$(config_list_field remote "$REPO_ID" flags)
+        ARGS=$(config_list_field remote "$REPO_ID" args)
 
-        ARGUMENTS=$(format_arguments "$ARGS" "$FLAGS")
+        ARGUMENTS=$(format_arguments "$FLAGS" "$ARGS")
 
         FILE_URL=""
 
@@ -975,10 +977,10 @@ load_local_scripts() {
         EXPECT=$(config_field local "$SCRIPT_ID" expect)
         RETURN=$(config_field local "$SCRIPT_ID" return)
 
-        ARGS=$(config_list_field local "$SCRIPT_ID" args)
         FLAGS=$(config_list_field local "$SCRIPT_ID" flags)
+        ARGS=$(config_list_field local "$SCRIPT_ID" args)
 
-        ARGUMENTS=$(format_arguments "$ARGS" "$FLAGS")
+        ARGUMENTS=$(format_arguments "$FLAGS" "$ARGS")
 
         echo -e "\nReading ${BOLD}'${SCRIPT_ID}' script${RESET}..."
 

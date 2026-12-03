@@ -78,8 +78,8 @@ These fields are used by remote and local script entries:
 | `disabled` | Whether the script is disabled. |
 | `expect` | Expected execution result: `true` for exit code `0`, `false` for a non-zero exit code. |
 | `return` | Configured return behavior: `true` for `1`, `false` for `0`. |
-| `flags` | Flags passed to the script, specified without the `--` prefix. |
 | `args` | Arguments passed to the script. |
+| `flags` | Flags passed to the script, specified without the `--` prefix. |
 
 ### Remote script fields
 
@@ -118,7 +118,7 @@ Inline code behaves like a script:
 
 - It runs in a subshell, so `exit` only ends that script and the hook continues with the next one.
 - Its exit code is evaluated with `expect` and `return`, and exit code `2` fails the hook, as for any other script.
-- `args` and `flags` are available as `"$@"`.
+- `flags` and `args` are available as `"$@"`.
 - It is written to the hook exactly as typed: quotes, `$` and backslashes are not modified.
 - It runs from the workspace root, like local scripts.
 - It requires `schema: 2` or later.
