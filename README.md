@@ -547,6 +547,40 @@ Runs black-box tests on Go packages and calculates code coverage. By default, it
 
 ### Node.js
 
+#### Node packages
+
+By default, the Node scripts work on the package at the repository root (`package.json` in the workspace root). Scripts that support it can work on other packages, or on several:
+
+| Flag | Description |
+|---|---|
+| `--module=<path>`, `--m=<path>` | Works on the package in `<path>`, relative to the repository root. Can be specified multiple times, or as a comma-separated list. `.` is the root package. |
+| `--discover`, `--d` | Works on every package of the repository: every tracked or staged `package.json`, except those under `node_modules`. Cannot be combined with `--module`. |
+
+Paths must stay inside the repository and use `/`: absolute paths, `..` and `\` are rejected with exit code `2`. With `--discover`, a repository without any `package.json` exits with code `1`.
+
+A package is a directory with a `package.json`; lock files are not used to find packages, since in a workspace they only live at the root. A staged file belongs to its nearest package, and changes to `package.json` or to a lock file (`package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lock`, `bun.lockb`) touch the package too, as a dependency update does.
+
+#### `check-node-context.sh`
+
+Executes checks to validate whether the current project is a valid Node project.
+
+**Flags**
+
+| Flag | Description |
+|---|---|
+| `--project`, `--p` | Verifies that every package has a `package.json`. |
+| `--js-staged`, `--js` | Checks that the staged changes touch at least one of the packages with JavaScript files (`*.js`, `*.mjs`, `*.cjs`, `*.jsx`), its `package.json` or a lock file. |
+| `--ts-staged`, `--ts` | Same as `--js`, with TypeScript files (`*.ts`, `*.mts`, `*.cts`, `*.tsx`). Can be combined with `--js`. |
+| `--install`, `--i` | Verifies if Node is installed. |
+| `--module=<path>`, `--m=<path>` | Checks the given packages. See [Node packages](#node-packages). |
+| `--discover`, `--d` | Checks every package of the repository. See [Node packages](#node-packages). |
+
+If none of `--project`, `--js`, `--ts` or `--install` is selected, all checks are executed, with both `--js` and `--ts`. `--module` and `--discover` only choose which packages are checked.
+
+**Dependencies**
+
+- `node` — Tested with Node.js v18+, but should work with other versions ([Official website](https://nodejs.org/en)).
+
 #### `run-npm-run.sh`
 
 Executes an npm script based on a configurable argument.
