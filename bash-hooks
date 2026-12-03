@@ -909,7 +909,7 @@ load_remote_scripts() {
 
         echo -e "\nReading ${BOLD}'${NAME}' script configuration${RESET}..."
 
-        DISABLED=$(config_field remote "$SCRIPT_ID" disabled)
+        DISABLED=$(config_field remote "$REPO_ID" disabled)
         if [[ "$DISABLED" == "true" ]]; then
             echo -e "${YELLOW}The script is flagged as disabled; skipping....${RESET}"
             COUNT_IGNORED=$((COUNT_IGNORED + 1))
