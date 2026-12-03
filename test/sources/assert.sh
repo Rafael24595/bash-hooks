@@ -29,12 +29,19 @@ run() {
 }
 
 fail() {
-    echo "    FAIL: $1" >&2
+    local MESSAGE=$1
+
+    local FIRST=${MESSAGE%%$'\n'*}
+    echo "    FAIL: $FIRST" >&2
+
+    local REST=${MESSAGE#*$'\n'}
+    if [[ "$REST" != "$MESSAGE" ]]; then
+        printf '%s\n' "          ${REST//$'\n'/$'\n'          }" >&2
+    fi
 
     if [[ -n "$STDERR" ]]; then
         echo "    --- stderr of last run ---" >&2
-        # shellcheck disable=SC2001
-        sed 's/^/    /' <<< "$STDERR" >&2
+        printf '%s\n' "    ${STDERR//$'\n'/$'\n'    }" >&2
     fi
 
     exit 1
