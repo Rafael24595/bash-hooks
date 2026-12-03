@@ -118,7 +118,7 @@ assert_file_contains() {
     local file=$1
     local needle=$2
 
-    if ! grep -qF -- "$needle" "$file"; then
+    if [[ "$(<"$file")" != *"$needle"* ]]; then
         fail "file '$file' does not contain '$needle'"
     fi
 }
@@ -127,7 +127,7 @@ assert_file_not_contains() {
     local file=$1
     local needle=$2
 
-    if grep -qF -- "$needle" "$file"; then
+    if [[ "$(<"$file")" == *"$needle"* ]]; then
         fail "file '$file' unexpectedly contains '$needle'"
     fi
 }
