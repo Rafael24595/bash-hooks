@@ -55,14 +55,7 @@ Installers before 0.21.0 ignore `schema`, so they cannot reject newer files.
 
 #### Migrating to a newer schema
 
-`bash-hooks --schema` upgrades the input file to the highest schema supported by the installer, one version at a time, and prints what each version changed:
-
-```text
-$ bash-hooks --schema
- - Schema 2: adds inline scripts
-
-Schema updated from 1 to 2 in './pre-commit-build.yml'.
-```
+`bash-hooks --schema` upgrades the input file to the highest schema supported by the installer, one version at a time, and prints what each version changed.
 
 - Only the top-level `schema` line is changed or added (before `hooks:`); comments are kept.
 - A file that already uses the supported schema is left untouched.
