@@ -16,34 +16,34 @@ ensure_node_installed() {
 }
 
 ensure_node_project() {
-    local MODULES
-    local MODULE
+    local PACKAGES
+    local PACKAGE
 
-    MODULES="$1"
-    if [ "$MODULES" == "" ]; then
-        MODULES="."
+    PACKAGES="$1"
+    if [ "$PACKAGES" == "" ]; then
+        PACKAGES="."
     fi
 
-    while IFS= read -r MODULE; do
-        if [ ! -f "${MODULE}/package.json" ]; then
-            echo -e "${YELLOW}\nNot a Node project: package.json not found in ${MODULE}.${RESET}"
+    while IFS= read -r PACKAGE; do
+        if [ ! -f "${PACKAGE}/package.json" ]; then
+            echo -e "${YELLOW}\nNot a Node project: package.json not found in ${PACKAGE}.${RESET}"
             exit 1
         fi
-    done <<< "$MODULES"
+    done <<< "$PACKAGES"
 }
 
 ensure_ecmascript_staged() {
-    local MODULES
+    local PACKAGES
     local FILTERED
 
-    MODULES="$1"
-    if [ "$MODULES" == "" ]; then
-        MODULES="."
+    PACKAGES="$1"
+    if [ "$PACKAGES" == "" ]; then
+        PACKAGES="."
     fi
 
     shift
 
-    FILTERED=$(staged_node_packages "$MODULES" "$@") || exit $?
+    FILTERED=$(staged_node_packages "$PACKAGES" "$@") || exit $?
 
     if [ -z "$FILTERED" ]; then
         echo -e "${YELLOW}\nNo ECMAScript types files are staged in any of the specified modules.${RESET}"
@@ -69,12 +69,12 @@ discover_staged_node_packages() {
 }
 
 staged_node_packages() {
-    local MODULES
+    local PACKAGES
     local TYPES=()
 
     local FLAG
     local FILE
-    local MODULE
+    local PACKAGE
 
     local MANIFESTS=(
         ':(glob)**/package.json'
@@ -86,9 +86,9 @@ staged_node_packages() {
         ':(glob)**/bun.lockb'
     )
 
-    MODULES=$(printf '%s\n' "$1" | sed -e 's|^\./||' -e 's|/*$||' -e 's|^$|.|')
+    PACKAGES=$(printf '%s\n' "$1" | sed -e 's|^\./||' -e 's|/*$||' -e 's|^$|.|')
 
-    MODULES=$(printf '%s\n' "$MODULES" |
+    PACKAGES=$(printf '%s\n' "$PACKAGES" |
         awk '{ print ($0 == "." ? 0 : length($0)) "\t" $0 }' |
         sort -rn |
         cut -f2- |
@@ -117,12 +117,12 @@ staged_node_packages() {
     fi
 
     while IFS= read -r -d '' FILE; do
-        while IFS= read -r MODULE; do
-            if [ "$MODULE" = "." ] || [[ "$FILE" == "$MODULE/"* ]]; then
-                printf '%s\n' "$MODULE"
+        while IFS= read -r PACKAGE; do
+            if [ "$PACKAGE" = "." ] || [[ "$FILE" == "$PACKAGE/"* ]]; then
+                printf '%s\n' "$PACKAGE"
                 break
             fi
-        done <<< "$MODULES"
+        done <<< "$PACKAGES"
     done < <(git diff --cached --name-only -z --diff-filter=ACMRD -- "${TYPES[@]}" "${MANIFESTS[@]}") | sort -u
 }
 
@@ -130,8 +130,8 @@ resolve_node_packages() {
     local DISCOVER=$1
     local DECLARED=("${@:2}")
 
-    local MODULE
-    local MODULES
+    local PACKAGES
+    local PACKAGE
 
     if [[ "$DISCOVER" == true ]]; then
         if (( ${#DECLARED[@]} > 0 )); then
@@ -139,13 +139,13 @@ resolve_node_packages() {
             return 2
         fi
 
-        MODULES=$(discover_node_packages)
-        if [ -z "$MODULES" ]; then
+        PACKAGES=$(discover_node_packages)
+        if [ -z "$PACKAGES" ]; then
             echo -e "${YELLOW}\nNo Node packages found.${RESET}" >&2
             return 1
         fi
 
-        printf '%s\n' "$MODULES"
+        printf '%s\n' "$PACKAGES"
         return 0
     fi
 
@@ -154,10 +154,10 @@ resolve_node_packages() {
         return 0
     fi
 
-    for MODULE in "${DECLARED[@]}"; do
-        case "$MODULE" in
+    for PACKAGE in "${DECLARED[@]}"; do
+        case "$PACKAGE" in
             "" | /* | [A-Za-z]:* | *\\* | .. | ../* | */.. | */../*)
-                printf "${RED}\nError: invalid module path '%s': use a path inside the repository, with '/'${RESET}\n" "$MODULE" >&2
+                printf "${RED}\nError: invalid module path '%s': use a path inside the repository, with '/'${RESET}\n" "$PACKAGE" >&2
                 return 2
                 ;;
         esac
