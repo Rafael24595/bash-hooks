@@ -50,7 +50,7 @@ while (( $# > 0 )); do
     shift
 done
 
-if [ -z "$SCRIPT" ]; then
+if [[ -z "$SCRIPT" ]]; then
     echo -e "${RED}\nError: no npm script given (for example: run-npm-run.sh test)${RESET}"
     exit 2
 fi
@@ -114,7 +114,7 @@ run_package() {
     echo -e "\n${BOLD}Package ${POSITION} - Running${RESET}\n"
     echo -e "${INDENT}- Package: ${YELLOW}$(module_label "$PACKAGE")${RESET}"
 
-    if [ ! -f "$PACKAGE/package.json" ]; then
+    if [[ ! -f "$PACKAGE/package.json" ]]; then
         echo -e "\n${INDENT}${RED}package.json not found.${RESET}"
         record_result "$PACKAGE" missing-package "package.json not found in $(module_label "$PACKAGE")."
         return
@@ -131,11 +131,11 @@ run_package() {
     OUTPUT=$(cd "$PACKAGE" && npm run "$SCRIPT" -- "${SCRIPT_ARGS[@]}" 2>&1)
     EXIT_CODE=$?
 
-    if [[ "$VERBOSE" == true ]] || [ "$EXIT_CODE" -ne 0 ]; then
+    if [[ "$VERBOSE" == true ]] || [[ "$EXIT_CODE" -ne 0 ]]; then
         indent "$INDENT" "$OUTPUT"
     fi
 
-    if [ "$EXIT_CODE" -ne 0 ]; then
+    if [[ "$EXIT_CODE" -ne 0 ]]; then
         record_result "$PACKAGE" failed "$(tail -n 15 <<< "$OUTPUT")"
         return
     fi

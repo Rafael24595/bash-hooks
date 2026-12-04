@@ -9,8 +9,7 @@ _DETAILS="Format all Go files."
 source ./scripts/colors.sh
 
 # Ensure gofmt is available
-if ! command -v gofmt &> /dev/null
-then
+if ! command -v gofmt &> /dev/null; then
     echo -e "${RED}\ngofmt could not be found. Please install Go to proceed.${RESET}"
     exit 1
 fi
@@ -19,7 +18,7 @@ fi
 STAGED_FILES=$(git diff --name-only --cached --diff-filter=ACMR)
 
 # If no Go files are staged, exit early
-if [ -z "$STAGED_FILES" ]; then
+if [[ -z "$STAGED_FILES" ]]; then
     echo -e "${GREEN}\nNo Go files staged for commit. Cannot formatting.${RESET}"
     exit 0
 fi
@@ -29,7 +28,7 @@ echo -e "${BOLD}\nStaged Go files to format:\n${RESET}"
 
 # Format each staged Go file
 for FILE in $STAGED_FILES; do
-    if [ -f "$FILE" ]; then
+    if [[ -f "$FILE" ]]; then
         echo -e "Formatting '${BOLD}$FILE${RESET}'..."
         gofmt -w "$FILE"  # The -w flag will overwrite the file with the formatted version
 

@@ -9,7 +9,7 @@ _DETAILS="Contains some utils to manage Zig contexts."
 source ./scripts/colors.sh
 
 ensure_zig_project() {
-    if [ ! -f "build.zig" ]; then
+    if [[ ! -f "build.zig" ]]; then
         echo -e "${YELLOW}\nNot a Zig project: build.zig not found.${RESET}"
         exit 1
     fi

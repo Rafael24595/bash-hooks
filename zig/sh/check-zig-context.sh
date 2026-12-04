@@ -15,7 +15,7 @@ PROJECT=false
 STAGED=false
 INSTALL=false
 
-if [ "$#" -eq 0 ];then
+if [[ "$#" -eq 0 ]]; then
     PROJECT=true
     STAGED=true
     INSTALL=true

@@ -142,7 +142,7 @@ scan_module() {
         indent "$INDENT" "$OUTPUT"
     fi
 
-    if [ "$EXIT_CODE" -ne 0 ] && [ "$EXIT_CODE" -ne 3 ]; then
+    if [[ "$EXIT_CODE" -ne 0 ]] && [[ "$EXIT_CODE" -ne 3 ]]; then
         record_result "$MODULE" error - - - "" "$(tail -n 15 <<< "$OUTPUT")"
         return
     fi
@@ -178,8 +178,8 @@ scan_module() {
         fi
     done <<< "$OUTPUT"
 
-    if [ "$EXIT_CODE" -eq 3 ]; then
-        if [ -z "$REPORT" ]; then
+    if [[ "$EXIT_CODE" -eq 3 ]]; then
+        if [[ -z "$REPORT" ]]; then
             REPORT=$(tail -n 15 <<< "$OUTPUT")
         fi
 
@@ -233,7 +233,7 @@ print_summary() {
                 ;;
         esac
 
-        if [ "${RESULT_STATUS[I]}" != passed ]; then
+        if [[ "${RESULT_STATUS[I]}" != passed ]]; then
             FAILED=$((FAILED + 1))
         fi
 

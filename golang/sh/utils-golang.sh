@@ -27,7 +27,7 @@ ensure_go_project() {
     fi
 
     while IFS= read -r MODULE; do
-        if [ ! -f "${MODULE}/go.mod" ]; then
+        if [[ ! -f "${MODULE}/go.mod" ]]; then
             echo -e "${YELLOW}\nNot a Go project: go.mod not found in ${MODULE}.${RESET}"
             exit 1
         fi
@@ -46,7 +46,7 @@ ensure_go_staged() {
 
     FILTERED=$(staged_go_modules "$MODULES")
 
-    if [ -z "$FILTERED" ]; then
+    if [[ -z "$FILTERED" ]]; then
         echo -e "${YELLOW}\nNo Go files are staged in any of the specified modules.${RESET}"
         exit 1
     fi
@@ -91,7 +91,7 @@ staged_go_modules() {
 
     while IFS= read -r -d '' FILE; do
         while IFS= read -r MODULE; do
-            if [[ "$MODULE" = "." ]] || [[ "$FILE" == "$MODULE/"* ]]; then
+            if [[ "$MODULE" == "." ]] || [[ "$FILE" == "$MODULE/"* ]]; then
                 printf '%s\n' "$MODULE"
                 break
             fi

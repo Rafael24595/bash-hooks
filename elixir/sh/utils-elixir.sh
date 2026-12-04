@@ -10,7 +10,7 @@ source ./scripts/colors.sh
 
 # Checks if inside a Mix project
 ensure_mix_project() {
-    if [ ! -f "mix.exs" ]; then
+    if [[ ! -f "mix.exs" ]]; then
         echo -e "${YELLOW}\nNot an Elixir project: mix.exs not found.${RESET}"
         exit 1
     fi
@@ -35,7 +35,7 @@ ensure_mix_installed() {
 # Checks if there are any Elixir files staged
 ensure_elixir_staged() {
     staged_elixir_files=$(git diff --cached --name-only -- "*.ex" "*.exs")
-    if [ -z "$staged_elixir_files" ]; then
+    if [[ -z "$staged_elixir_files" ]]; then
         echo -e "${YELLOW}\nNo Elixir files are staged.${RESET}"
         exit 1
     fi

@@ -164,7 +164,7 @@ lint_module() {
 
     PLAIN=$(sed -E -e 's/\x1B\[[0-9;]*[mK]//g' -e 's/\\/\//g' <<< "$OUTPUT" | tr -d '\r')
 
-    if [ "$EXIT_CODE" -ne 0 ] && [ "$EXIT_CODE" -ne 1 ]; then
+    if [[ "$EXIT_CODE" -ne 0 ]] && [[ "$EXIT_CODE" -ne 1 ]]; then
         record_result "$MODULE" error 0 0 "" "" "$(tail -n 15 <<< "$PLAIN")"
         return
     fi
@@ -245,7 +245,7 @@ print_summary() {
             error)  COLOR=$RED;   TEXT="✗ golangci-lint failed" ;;
         esac
 
-        if [ "${RESULT_STATUS[I]}" != passed ]; then
+        if [[ "${RESULT_STATUS[I]}" != passed ]]; then
             FAILED=$((FAILED + 1))
         fi
 

@@ -71,7 +71,7 @@ echo -e "${BOLD}\nRunning fieldalignment...\n${RESET}"
 REPO_ROOT=$(git rev-parse --show-toplevel)
 
 STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACMR)
-if [ -z "$STAGED_FILES" ]; then
+if [[ -z "$STAGED_FILES" ]]; then
     echo -e "${GREEN}\nNo Go files staged for commit. Cannot run fieldalignment.${RESET}"
     exit 0
 fi

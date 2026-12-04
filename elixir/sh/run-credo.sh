@@ -27,7 +27,7 @@ for FLAG in "$@"; do
 done
 
 STAGED_FILES=$(git diff --name-only --cached --diff-filter=ACMR)
-if [ -z "$STAGED_FILES" ]; then
+if [[ -z "$STAGED_FILES" ]]; then
     echo -e "${GREEN}\nNo valid files are staged for checking.${RESET}\n"
     exit 0
 fi
@@ -51,7 +51,7 @@ mix credo "$STRICT" "${CREDO_TARGET[@]}"
 # Run Credo
 # --format flycheck: Display the list in a resumed line format
 OUTPUT=$(mix credo "$STRICT" --format flycheck "${CREDO_TARGET[@]}")
-if [ -z "$OUTPUT" ]; then
+if [[ -z "$OUTPUT" ]]; then
     echo -e "${GREEN}\nNo issues detected. Ready to commit.${RESET}\n"
     exit 0
 fi

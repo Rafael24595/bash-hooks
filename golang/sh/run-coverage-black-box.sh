@@ -9,7 +9,7 @@ _DETAILS="Runs black-box tests on Go packages and calculates code coverage. By d
 source ./scripts/colors.sh
 
 MIN_COVERAGE=$1
-if [ -z "$MIN_COVERAGE" ]; then
+if [[ -z "$MIN_COVERAGE" ]]; then
     echo -e "${RED}Minimum coverage percentage not specified.${RESET}"
     exit 1
 fi
@@ -43,7 +43,7 @@ for FLAG in "$@"; do
     esac
 done
 
-if [ -f coverage.out ]; then
+if [[ -f coverage.out ]]; then
     rm -f coverage.out
 fi
 
@@ -53,7 +53,7 @@ process_package() {
     local PACKAGE_TEST="$1"
     local PACKAGE_SOURCE=${PACKAGE_TEST/test/src}
 
-    if [ ! -d "$PACKAGE_SOURCE" ] || ! find "$PACKAGE_SOURCE" -maxdepth 1 -type f -name "*.go" | grep -q .; then
+    if [[ ! -d "$PACKAGE_SOURCE" ]] || ! find "$PACKAGE_SOURCE" -maxdepth 1 -type f -name "*.go" | grep -q .; then
         return
     fi
 
@@ -77,13 +77,13 @@ process_package() {
 
     EXIT_CODE_GLOBAL=${EXIT_CODE_GLOBAL:-0}
     EXIT_CODE_VERBOSE=${EXIT_CODE_VERBOSE:-0}
-    if [ "$EXIT_CODE_GLOBAL" -ne 0 ] || [ "$EXIT_CODE_VERBOSE" -ne 0 ]; then
+    if [[ "$EXIT_CODE_GLOBAL" -ne 0 ]] || [[ "$EXIT_CODE_VERBOSE" -ne 0 ]]; then
         echo -e "${RED}Something went wrong during testing coverage calculation.${RESET}"
         exit "$EXIT_CODE"
     fi
 
-    if [ -f tmp_coverage.out ]; then
-        if [ ! -f coverage.out ]; then
+    if [[ -f tmp_coverage.out ]]; then
+        if [[ ! -f coverage.out ]]; then
             cat tmp_coverage.out > coverage.out
         else
             tail -n +2 tmp_coverage.out >> coverage.out
@@ -98,7 +98,7 @@ if [[ ${#PACKAGE_LIST[@]} -gt 0 ]]; then
     for PACKAGE_TEST in "${PACKAGE_LIST[@]}"; do
         process_package "$PACKAGE_TEST"
         EXIT_CODE=$?
-        if [ $EXIT_CODE -ne 0 ]; then
+        if [[ $EXIT_CODE -ne 0 ]]; then
             echo -e "${RED}Something went wrong during testing coverage calculation.${RESET}"
             exit $EXIT_CODE
         fi
@@ -107,7 +107,7 @@ else
     while read -r PACKAGE_TEST; do
         process_package "$PACKAGE_TEST"
         EXIT_CODE=$?
-        if [ $EXIT_CODE -ne 0 ]; then
+        if [[ $EXIT_CODE -ne 0 ]]; then
             echo -e "${RED}Something went wrong during testing coverage calculation.${RESET}"
             exit $EXIT_CODE
         fi
@@ -115,7 +115,7 @@ else
 fi
 
 
-if [ ! -f coverage.out ]; then
+if [[ ! -f coverage.out ]]; then
     if [[ "$SUCCESS_EMPTY" == true ]]; then
         echo -e "${GREEN}No tests found, but success is allowed.${RESET}"
         exit 0
