@@ -20,12 +20,12 @@ ensure_node_project() {
     local PACKAGE
 
     PACKAGES="$1"
-    if [ "$PACKAGES" == "" ]; then
+    if [[ "$PACKAGES" == "" ]]; then
         PACKAGES="."
     fi
 
     while IFS= read -r PACKAGE; do
-        if [ ! -f "${PACKAGE}/package.json" ]; then
+        if [[ ! -f "${PACKAGE}/package.json" ]]; then
             echo -e "${YELLOW}\nNot a Node project: package.json not found in ${PACKAGE}.${RESET}"
             exit 1
         fi
@@ -37,7 +37,7 @@ ensure_ecmascript_staged() {
     local FILTERED
 
     PACKAGES="$1"
-    if [ "$PACKAGES" == "" ]; then
+    if [[ "$PACKAGES" == "" ]]; then
         PACKAGES="."
     fi
 
@@ -45,7 +45,7 @@ ensure_ecmascript_staged() {
 
     FILTERED=$(staged_node_packages "$PACKAGES" "$@") || exit $?
 
-    if [ -z "$FILTERED" ]; then
+    if [[ -z "$FILTERED" ]]; then
         echo -e "${YELLOW}\nNo ECMAScript types files are staged in any of the specified modules.${RESET}"
         exit 1
     fi
@@ -68,13 +68,64 @@ discover_staged_node_packages() {
     staged_node_packages "$(discover_node_packages)" "$@"
 }
 
-staged_node_packages() {
-    local PACKAGES
-    local TYPES=()
-
+ecmascript_pathspecs() {
     local FLAG
+    local PATHSPECS=()
+
+    for FLAG in "$@"; do
+        case "$FLAG" in
+            --js)
+                PATHSPECS+=("*.js" "*.mjs" "*.cjs" "*.jsx")
+                ;;
+            --ts)
+                PATHSPECS+=("*.ts" "*.mts" "*.cts" "*.tsx")
+                ;;
+            *)
+                echo -e "${RED}\nError: unknown option: $FLAG${RESET}" >&2
+                return 2
+                ;;
+        esac
+    done
+
+    if (( ${#PATHSPECS[@]} == 0 )); then
+        echo -e "${RED}\nError: no file type specified (use --js, --ts, or both).${RESET}" >&2
+        return 2
+    fi
+
+    printf '%s\n' "${PATHSPECS[@]}"
+}
+
+staged_files_by_package() {
+    local PACKAGES
+    local FILTER=$2
+
     local FILE
     local PACKAGE
+
+    PACKAGES=$(printf '%s\n' "$1" | sed -e 's|^\./||' -e 's|/*$||' -e 's|^$|.|')
+
+    PACKAGES=$(printf '%s\n' "$PACKAGES" |
+        awk '{ print ($0 == "." ? 0 : length($0)) "\t" $0 }' |
+        sort -rn |
+        cut -f2- |
+        uniq)
+
+    shift 2
+
+    while IFS= read -r -d '' FILE; do
+        while IFS= read -r PACKAGE; do
+            if [[ "$PACKAGE" == "." ]] || [[ "$FILE" == "$PACKAGE/"* ]]; then
+                printf '%s\t%s\n' "$PACKAGE" "$FILE"
+                break
+            fi
+        done <<< "$PACKAGES"
+    done < <(git diff --cached --name-only -z --diff-filter="$FILTER" -- "$@")
+}
+
+staged_node_packages() {
+    local PACKAGES=$1
+    local PATHSPECS
+    local TYPES=()
 
     local MANIFESTS=(
         ':(glob)**/package.json'
@@ -86,44 +137,25 @@ staged_node_packages() {
         ':(glob)**/bun.lockb'
     )
 
-    PACKAGES=$(printf '%s\n' "$1" | sed -e 's|^\./||' -e 's|/*$||' -e 's|^$|.|')
+    shift
 
-    PACKAGES=$(printf '%s\n' "$PACKAGES" |
-        awk '{ print ($0 == "." ? 0 : length($0)) "\t" $0 }' |
-        sort -rn |
-        cut -f2- |
-        uniq)
+    PATHSPECS=$(ecmascript_pathspecs "$@") || return $?
+    mapfile -t TYPES <<< "$PATHSPECS"
+
+    staged_files_by_package "$PACKAGES" ACMRD "${TYPES[@]}" "${MANIFESTS[@]}" | cut -f1 | sort -u
+}
+
+staged_node_files() {
+    local PACKAGES=$1
+    local PATHSPECS
+    local TYPES=()
 
     shift
 
-    for FLAG in "$@"; do
-        case "$FLAG" in
-            --js)
-                TYPES+=("*.js" "*.mjs" "*.cjs" "*.jsx")
-                ;;
-            --ts)
-                TYPES+=("*.ts" "*.mts" "*.cts" "*.tsx")
-                ;;
-            *)
-                echo -e "${RED}\nError: unknown option: $1${RESET}" >&2
-                return 2
-                ;;
-        esac
-    done
+    PATHSPECS=$(ecmascript_pathspecs "$@") || return $?
+    mapfile -t TYPES <<< "$PATHSPECS"
 
-    if (( ${#TYPES[@]} == 0 )); then
-        echo -e "${RED}\nError: no file type specified (use --js, --ts, or both).${RESET}" >&2
-        return 2
-    fi
-
-    while IFS= read -r -d '' FILE; do
-        while IFS= read -r PACKAGE; do
-            if [ "$PACKAGE" = "." ] || [[ "$FILE" == "$PACKAGE/"* ]]; then
-                printf '%s\n' "$PACKAGE"
-                break
-            fi
-        done <<< "$PACKAGES"
-    done < <(git diff --cached --name-only -z --diff-filter=ACMRD -- "${TYPES[@]}" "${MANIFESTS[@]}") | sort -u
+    staged_files_by_package "$PACKAGES" ACMR "${TYPES[@]}"
 }
 
 resolve_node_packages() {
@@ -140,7 +172,7 @@ resolve_node_packages() {
         fi
 
         PACKAGES=$(discover_node_packages)
-        if [ -z "$PACKAGES" ]; then
+        if [[ -z "$PACKAGES" ]]; then
             echo -e "${YELLOW}\nNo Node packages found.${RESET}" >&2
             return 1
         fi
