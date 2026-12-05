@@ -970,7 +970,7 @@ load_remote_scripts() {
     local LOCATION
     local COMMAND
 
-    echo -e "\n${YELLOW}Loading remote scipts...${RESET}"
+    echo -e "\n${YELLOW}Loading remote scripts...${RESET}"
 
     REPO_IDS=$(config_ids remote)
     if [[ -z "$REPO_IDS" ]]; then
@@ -1011,11 +1011,11 @@ load_remote_scripts() {
 
         validate_result_options "$REPO_ID" "$EXPECT" "$RETURN" "$STORE" "$DEPENDS"
 
-        echo -e "\nReading ${BOLD}'${NAME}' script configuration${RESET}..."
+        echo -e "\nReading ${BOLD}'${REPO_ID}' script${RESET}..."
 
         DISABLED=$(config_field remote "$REPO_ID" disabled)
         if [[ "$DISABLED" == "true" ]]; then
-            echo -e "${YELLOW}The script is flagged as disabled; skipping....${RESET}"
+            echo -e "${YELLOW}The script is flagged as disabled; skipping...${RESET}"
             COUNT_IGNORED=$((COUNT_IGNORED + 1))
             if [[ -n "$LIST_IGNORED" ]]; then
                 LIST_IGNORED+=", "
@@ -1045,7 +1045,7 @@ load_remote_scripts() {
         fi
         LIST_REMOTE+="${GREEN}$NAME${RESET}"
 
-        echo -e "${GREEN}Script loadded successfully.${RESET}"
+        echo -e "${GREEN}Script loaded.${RESET}"
     done
 }
 
@@ -1054,7 +1054,7 @@ load_local_scripts() {
     local LOCATION
     local COMMAND
 
-    echo -e "${YELLOW}\nLoading local scipts...${RESET}"
+    echo -e "${YELLOW}\nLoading local scripts...${RESET}"
 
     SCRIPT_IDS=$(config_ids local)
     if [[ -z "$SCRIPT_IDS" ]]; then
@@ -1126,7 +1126,7 @@ load_local_scripts() {
 
         write_script_invocation "$SCRIPT_ID" "$COMMAND" "$EXPECT" "$RETURN" "$STORE" "$DEPENDS"
 
-        echo -e "${GREEN}Script loadded successfully.${RESET}"
+        echo -e "${GREEN}Script loaded.${RESET}"
 
         COUNT_LOCAL=$((COUNT_LOCAL + 1))
         if [[ -n "$LIST_LOCAL" ]]; then
@@ -1188,7 +1188,7 @@ action_update() {
         if [[ "$RESPONSE" == "yes" ]] || [[ "$RESPONSE" == "y" ]]; then
             :
         elif [[ "$RESPONSE" == "no" ]] || [[ "$RESPONSE" == "n" ]]; then
-            echo -e "\n${RED}The updating process has been canceled.${RESET}\n"
+            echo -e "\n${RED}Update canceled.${RESET}\n"
             exit 0
         fi
 
@@ -1403,7 +1403,7 @@ action_build() {
 
     publish_build_file
 
-    echo -e "\n${BOLD}Hook has been building successfully.${RESET}\n"
+    echo -e "\n${BOLD}Hook built successfully.${RESET}\n"
 
     print_build_summary
 }
