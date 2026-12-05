@@ -7,12 +7,11 @@ _DETAILS="Runs black-box tests on Go packages and calculates code coverage. By d
 # Import color codes from colors.sh
 # shellcheck disable=SC1091
 source ./scripts/colors.sh
+# Import utility functions from math.sh
+# shellcheck disable=SC1091
+source ./tools/sh/math.sh
 
-MIN_COVERAGE=$1
-if [[ -z "$MIN_COVERAGE" ]]; then
-    echo -e "${RED}Minimum coverage percentage not specified.${RESET}"
-    exit 1
-fi
+MIN_COVERAGE=""
 
 VERBOSE=false
 SUCCESS_EMPTY=false
@@ -36,12 +35,30 @@ for FLAG in "$@"; do
         --p=*)
             PACKAGE_LIST+=("${FLAG#*=}")
             ;;
-        *)
+        -*)
             echo -e "${RED}\nError: unknown option: $FLAG${RESET}"
             exit 2
             ;;
+        *)
+            if [[ -n "$MIN_COVERAGE" ]]; then
+                echo -e "${RED}\nError: unexpected argument: $FLAG${RESET}"
+                exit 2
+            fi
+
+            MIN_COVERAGE=$FLAG
+            ;;
     esac
 done
+
+if [[ -z "$MIN_COVERAGE" ]]; then
+    echo -e "${RED}Minimum coverage percentage not specified.${RESET}"
+    exit 1
+fi
+
+if [[ ! "$MIN_COVERAGE" =~ ^[0-9]+([.][0-9]+)?$ ]] || is_float_greater_than "$MIN_COVERAGE" 100; then
+    echo -e "${RED}\nError: invalid minimum coverage percentage: ${MIN_COVERAGE}${RESET}"
+    exit 2
+fi
 
 if [[ -f coverage.out ]]; then
     rm -f coverage.out
@@ -79,7 +96,7 @@ process_package() {
     EXIT_CODE_VERBOSE=${EXIT_CODE_VERBOSE:-0}
     if [[ "$EXIT_CODE_GLOBAL" -ne 0 ]] || [[ "$EXIT_CODE_VERBOSE" -ne 0 ]]; then
         echo -e "${RED}Something went wrong during testing coverage calculation.${RESET}"
-        exit "$EXIT_CODE"
+        exit 1
     fi
 
     if [[ -f tmp_coverage.out ]]; then
