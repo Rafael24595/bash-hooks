@@ -43,7 +43,7 @@ hooks:
         path: ./golang/sh/run-linter.sh
         depends:
           - check-go-context=0
-      
+
       - id: run-scripts-tests
         inline: |
           ./test/scripts.test.sh
