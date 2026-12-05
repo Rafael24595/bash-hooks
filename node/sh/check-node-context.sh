@@ -58,7 +58,7 @@ if [[ "$DISCOVER" == true ]]; then
     echo -e "\nDiscovering Node packages..."
 fi
 
-MODULES=$(resolve_node_packages "$DISCOVER" "${DECLARED[@]}") || exit $?
+PACKAGES=$(resolve_node_packages "$DISCOVER" "${DECLARED[@]}") || exit $?
 
 if [[ "$INSTALL" == true ]]; then
     echo -e "\nVerifying if Node is installed..."
@@ -67,10 +67,10 @@ fi
 
 if [[ "$PROJECT" == true ]]; then
     echo -e "\nVerifying if this is a Node project..."
-    ensure_node_project "$MODULES" && echo -e "${GREEN}\nNode project verified.${RESET}"
+    ensure_node_project "$PACKAGES" && echo -e "${GREEN}\nNode project verified.${RESET}"
 fi
 
 if [[ ${#STAGED[@]} -gt 0 ]]; then
     echo -e "\nChecking for staged ECMAScript ${STAGED[*]} files..."
-    ensure_ecmascript_staged "$MODULES" "${STAGED[@]}" && echo -e "${GREEN}\nStaged ECMAScript ${STAGED[*]} files found.${RESET}"
+    ensure_ecmascript_staged "$PACKAGES" "${STAGED[@]}" && echo -e "${GREEN}\nStaged ECMAScript ${STAGED[*]} files found.${RESET}"
 fi
