@@ -151,7 +151,7 @@ hooks:
       - id: check-staged
         path: ./tools/sh/check-staged.sh
         store: true
-        
+
       - id: run-linter
         path: ./sh/sh/run-linter.sh
         depends:
@@ -617,19 +617,47 @@ A package without `package.json`, or whose `package.json` does not define the sc
 
 #### `run-eslint.sh`
 
-Runs ESLint to analyze code consistency and identify errors.
+Runs ESLint on the JavaScript and TypeScript files of one or more packages.
 
 **Flags**
 
 | Flag | Description |
 |---|---|
-| `--force-all`, `--fa` | Runs ESLint on all configured project files. If omitted, only staged files are analyzed. |
+| `--module=<path>`, `--m=<path>` | Lints the given packages. See [Node packages](#node-packages). |
+| `--discover`, `--d` | Lints every package of the repository. See [Node packages](#node-packages). |
+| `--strict`, `--s` | Lints all the files of each package, not only the staged ones. |
+| `--force-all`, `--fa` | Alias of `--strict`. |
+| `--max-warnings` | Fails when ESLint reports any warning (`--max-warnings=0`). Without it, warnings are shown but do not fail the check. |
+| `--verbose`, `--v` | Accepted for consistency with the other scripts. ESLint prints nothing when there are no problems, so its output is always shown. |
+
+By default, only the staged JavaScript and TypeScript files are linted (`*.js`, `*.mjs`, `*.cjs`, `*.jsx`, `*.ts`, `*.mts`, `*.cts`, `*.tsx`); deleted files are left out. Each file belongs to the nearest of the selected packages, and ESLint runs once per package, from the package directory, so each package uses its own configuration. Packages without staged files are skipped and do not fail the check.
+
+The paths in the output are relative to the repository root. The warning limit of `--max-warnings` applies to each package, not to the total.
+
+Each package ends with one of these results:
+
+| Result | Meaning |
+|---|---|
+| `passed` | ESLint found no errors. |
+| `no staged files` | The package has no staged JavaScript or TypeScript files; it does not fail the check. |
+| `lint errors` | ESLint found errors, or warnings with `--max-warnings`. |
+| `ESLint error` | ESLint could not run, for example because of an invalid configuration. |
+| `no ESLint` | ESLint is not installed in the package or in one of its parent folders. |
+| `no package.json` | The package has no `package.json`. |
+
+The check fails if any package fails. With an unknown flag, or an invalid `--module` path, the script exits with code `2`.
+
+ESLint is run with `npx --no`, so it must be installed in the project: it is never downloaded during the commit.
+
+ESLint lints the files as they are in the working tree. If a file is only partially staged (for example with `git add -p`), the unstaged changes are linted too.
+
+Without `--strict`, the staged files are passed to ESLint explicitly. If one of them matches an `ignores` pattern of the ESLint configuration, ESLint reports a warning for it, which fails the check with `--max-warnings`.
 
 **Dependencies**
 
 - `node` — Tested with Node.js v18+, but should work with other versions ([Official website](https://nodejs.org/en)).
-- `eslint` — `9.34.0` ([npm](https://www.npmjs.com/package/eslint)).
-- `eslint-formatter-unix` — `8.40.0` ([npm](https://www.npmjs.com/package/eslint-formatter-unix)).
+- `npm` — 7 or later, for `npx --no`.
+- `eslint` — Installed in the project; tested with `10.x` ([npm](https://www.npmjs.com/package/eslint)).
 
 ### Elixir/Mix
 
