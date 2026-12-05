@@ -143,7 +143,7 @@ if [[ ! -f coverage.out ]]; then
 fi
 
 COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | tr -d '%')
-if (( $(echo "$COVERAGE < $MIN_COVERAGE" | bc -l) )); then
+if is_float_less_than "$COVERAGE" "$MIN_COVERAGE"; then
     echo -e "${RED}Coverage $COVERAGE% is below threshold of $MIN_COVERAGE%${RESET}"
     exit 1
 else
