@@ -35,6 +35,12 @@ if ! SUT_SOURCE="$(resolve_sut "$@")"; then
     exit 2
 fi
 
+CURRENT_SCHEMA="$(sed -n 's/^SUPPORTED_SCHEMA=//p' "$SUT_SOURCE")"
+if [[ ! "$CURRENT_SCHEMA" =~ ^[0-9]+$ ]]; then
+    echo "Error: could not read SUPPORTED_SCHEMA from '$SUT_SOURCE'." >&2
+    exit 2
+fi
+
 # Set by setup for every test.
 SUT=""
 STUBS=""
@@ -480,7 +486,7 @@ EOF
     assert_status 0
 
     run_hook || fail "hook failed although the inline script succeeded"
-    assert_file_equals args.txt $'first\n--staged'
+    assert_file_equals args.txt $'--staged\nfirst'
 }
 
 test_inline_script_in_block_mode() {
@@ -710,7 +716,7 @@ test_schema_migration_adds_schema_before_hooks() {
     run_sut --schema
 
     assert_status 0
-    assert_file_equals pre-commit-build.yml $'# installer: x\n\nschema: 2\n\nhooks:\n  local: {}'
+    assert_file_equals pre-commit-build.yml $'# installer: x\n\nschema: '"$CURRENT_SCHEMA"$'\n\nhooks:\n  local: {}'
 }
 
 test_schema_migration_updates_older_schema() {
@@ -719,8 +725,8 @@ test_schema_migration_updates_older_schema() {
     run_sut --schema
 
     assert_status 0
-    assert_file_equals pre-commit-build.yml $'schema: 2\n\nhooks:\n  local: {}'
-    assert_contains "$STDOUT" "from 1 to 2" "stdout"
+    assert_file_equals pre-commit-build.yml $'schema: '"$CURRENT_SCHEMA"$'\n\nhooks:\n  local: {}'
+    assert_contains "$STDOUT" "from 1 to $CURRENT_SCHEMA" "stdout"
 }
 
 test_schema_migration_fills_empty_schema() {
@@ -729,7 +735,7 @@ test_schema_migration_fills_empty_schema() {
     run_sut --schema
 
     assert_status 0
-    assert_file_equals pre-commit-build.yml $'schema: 2\n\nhooks:\n  local: {}'
+    assert_file_equals pre-commit-build.yml $'schema: '"$CURRENT_SCHEMA"$'\n\nhooks:\n  local: {}'
 }
 
 test_schema_migration_keeps_comment() {
@@ -738,7 +744,7 @@ test_schema_migration_keeps_comment() {
     run_sut --schema
 
     assert_status 0
-    assert_file_contains pre-commit-build.yml "schema: 2 # format version"
+    assert_file_contains pre-commit-build.yml "schema: $CURRENT_SCHEMA # format version"
 }
 
 test_schema_migration_with_space_before_colon_keeps_a_single_key() {
@@ -752,7 +758,7 @@ test_schema_migration_with_space_before_colon_keeps_a_single_key() {
     count=$(grep -c '^schema' pre-commit-build.yml)
     (( count == 1 )) || fail "expected a single schema line, found $count"
 
-    assert_file_contains pre-commit-build.yml "schema: 2"
+    assert_file_contains pre-commit-build.yml "schema: $CURRENT_SCHEMA"
 }
 
 test_schema_migration_does_not_touch_nested_schema_keys() {
@@ -762,11 +768,11 @@ test_schema_migration_does_not_touch_nested_schema_keys() {
 
     assert_status 0
     assert_file_contains pre-commit-build.yml "        schema: 1"
-    assert_file_contains pre-commit-build.yml $'schema: 2\n\nhooks:'
+    assert_file_contains pre-commit-build.yml $'schema: '"$CURRENT_SCHEMA"$'\n\nhooks:'
 }
 
 test_schema_migration_is_a_noop_when_up_to_date() {
-    printf 'schema: 2\n\nhooks:\n  local: {}\n' > pre-commit-build.yml
+    printf 'schema: %s\n\nhooks:\n  local: {}\n' "$CURRENT_SCHEMA" > pre-commit-build.yml
 
     local before
     before="$(<pre-commit-build.yml)"
@@ -774,7 +780,7 @@ test_schema_migration_is_a_noop_when_up_to_date() {
     run_sut --schema
 
     assert_status 0
-    assert_contains "$STDOUT" "already uses schema 2" "stdout"
+    assert_contains "$STDOUT" "already uses schema $CURRENT_SCHEMA" "stdout"
     assert_file_equals pre-commit-build.yml "$before"
 }
 
@@ -819,6 +825,7 @@ test_schema_migration_describes_each_step() {
 
     assert_status 0
     assert_contains "$STDOUT" "Schema 2: adds inline scripts" "stdout"
+    assert_contains "$STDOUT" "Schema 3: adds store and depends options" "stdout"
 }
 
 # Raising SUPPORTED_SCHEMA without describing the new version must fail
@@ -835,6 +842,403 @@ test_schema_migration_fails_for_undescribed_version() {
     assert_status 1
     assert_contains "$STDERR" "is not described" "stderr"
     assert_file_equals pre-commit-build.yml "$before"
+}
+
+# ----------------- #
+# STORE AND DEPENDS #
+# ----------------- #
+
+# write_marker_script <path> <marker>
+# A passing script that leaves <marker> behind, to prove it ran.
+write_marker_script() {
+    local path=$1
+    local marker=$2
+
+    mkdir -p "$(dirname "$path")"
+    printf '#!/bin/bash\ntouch %q\n' "$marker" > "$path"
+    chmod +x "$path"
+}
+
+# A stored script exiting with <code>, followed by a script that depends on
+# it with <expected status> and leaves 'dependent-ran' behind.
+# given_dependency <code> <expected status>
+given_dependency() {
+    local code=$1
+    local expected=$2
+
+    write_stub_script scripts/check.sh "$code"
+    write_marker_script scripts/dependent.sh dependent-ran
+
+    cat > pre-commit-build.yml <<EOF
+schema: 3
+
+hooks:
+  local:
+    scripts:
+      - id: check
+        path: ./scripts/check.sh
+        store: true
+      - id: dependent
+        path: ./scripts/dependent.sh
+        depends:
+          - check=${expected}
+EOF
+}
+
+# Regression: the result was captured with $( ), which swallowed the output
+# and compared it as if it were the exit code.
+test_script_output_is_shown() {
+    mkdir -p scripts
+    printf '#!/bin/bash\necho "visible output"\n' > scripts/talk.sh
+    chmod +x scripts/talk.sh
+
+    write_config pre-commit-build.yml "talk-check:./scripts/talk.sh"
+
+    run_sut
+    assert_status 0
+
+    run ./.git/hooks/pre-commit
+
+    assert_status 0
+    assert_contains "$STDOUT" "visible output" "hook stdout"
+}
+
+# Regression: a failing script that prints something must still fail.
+test_failing_script_with_output_fails_hook() {
+    mkdir -p scripts
+    printf '#!/bin/bash\necho "lint error"\nexit 1\n' > scripts/lint.sh
+    chmod +x scripts/lint.sh
+    
+    write_config pre-commit-build.yml "lint-check:./scripts/lint.sh"
+
+    run_sut
+    assert_status 0
+
+    if run_hook; then
+        fail "hook succeeded although a script failed"
+    fi
+}
+
+test_stored_failure_does_not_stop_hook() {
+    given_dependency 1 0
+
+    run_sut
+    assert_status 0
+
+    run ./.git/hooks/pre-commit
+
+    assert_status 0
+    assert_contains "$STDOUT" "Result of 'check': 1" "hook stdout"
+}
+
+test_stored_script_with_status_2_still_fails_hook() {
+    given_dependency 2 2
+
+    run_sut
+    assert_status 0
+
+    if run_hook; then
+        fail "hook succeeded although the stored script returned 2"
+    fi
+
+    assert_file_missing dependent-ran
+}
+
+test_dependent_script_runs_when_status_matches() {
+    given_dependency 1 1
+
+    run_sut
+    assert_status 0
+
+    run_hook || fail "hook failed although every dependency was met"
+
+    assert_file_exists dependent-ran
+}
+
+test_dependent_script_is_skipped_when_status_differs() {
+    given_dependency 0 1
+
+    run_sut
+    assert_status 0
+
+    run ./.git/hooks/pre-commit
+
+    assert_status 0
+    assert_contains "$STDOUT" "Skipping 'dependent'" "hook stdout"
+    assert_file_missing dependent-ran
+}
+
+test_dependent_script_requires_every_dependency() {
+    write_stub_script scripts/first.sh 0
+    write_stub_script scripts/second.sh 1
+    write_marker_script scripts/dependent.sh dependent-ran
+
+    cat > pre-commit-build.yml <<'EOF'
+schema: 3
+
+hooks:
+  local:
+    scripts:
+      - id: first
+        path: ./scripts/first.sh
+        store: true
+      - id: second
+        path: ./scripts/second.sh
+        store: true
+      - id: dependent
+        path: ./scripts/dependent.sh
+        depends:
+          - first=0
+          - second=0
+EOF
+
+    run_sut
+    assert_status 0
+
+    run_hook || fail "hook failed although only stored scripts failed"
+
+    assert_file_missing dependent-ran
+}
+
+test_dependent_script_is_skipped_when_dependency_is_disabled() {
+    given_dependency 0 0
+
+    run_sut
+    assert_status 0
+
+    run_sut --disable=check
+    assert_status 0
+
+    run ./.git/hooks/pre-commit
+
+    assert_status 0
+    assert_contains "$STDOUT" "Skipping 'dependent'" "hook stdout"
+    assert_file_missing dependent-ran
+}
+
+test_local_script_can_depend_on_remote_script() {
+    given_remote_script $'#!/bin/bash\nexit 1'
+    write_marker_script scripts/dependent.sh dependent-ran
+
+    cat > pre-commit-build.yml <<'EOF'
+schema: 3
+
+hooks:
+  remote:
+    repos:
+      - id: remote-check
+        origin: https://github.com/Rafael24595/bash-hooks
+        tag: 0.0.0
+        target: tools/sh
+        name: remote.sh
+        store: true
+  local:
+    scripts:
+      - id: dependent
+        path: ./scripts/dependent.sh
+        depends:
+          - remote-check=1
+EOF
+
+    run_sut
+    assert_status 0
+
+    run_hook || fail "hook failed although only a stored script failed"
+
+    assert_file_exists dependent-ran
+}
+
+test_depends_on_unstored_script_fails_and_keeps_existing_hook() {
+    given_existing_hook
+    write_stub_script scripts/check.sh 0
+    write_stub_script scripts/dependent.sh 0
+
+    cat > pre-commit-build.yml <<'EOF'
+schema: 3
+
+hooks:
+  local:
+    scripts:
+      - id: check
+        path: ./scripts/check.sh
+      - id: dependent
+        path: ./scripts/dependent.sh
+        depends:
+          - check=0
+EOF
+
+    run_sut
+
+    assert_status 1
+    assert_contains "$STDERR" "depends on 'check'" "stderr"
+    assert_file_equals .git/hooks/pre-commit "$PREVIOUS_HOOK"
+    assert_file_missing .git/hooks/pre-commit.tmp
+}
+
+test_depends_on_later_script_fails() {
+    write_stub_script scripts/check.sh 0
+    write_stub_script scripts/dependent.sh 0
+
+    cat > pre-commit-build.yml <<'EOF'
+schema: 3
+
+hooks:
+  local:
+    scripts:
+      - id: dependent
+        path: ./scripts/dependent.sh
+        depends:
+          - check=0
+      - id: check
+        path: ./scripts/check.sh
+        store: true
+EOF
+
+    run_sut
+
+    assert_status 1
+    assert_contains "$STDERR" "depends on 'check'" "stderr"
+    assert_file_missing .git/hooks/pre-commit
+}
+
+test_depends_on_unknown_script_fails() {
+    write_stub_script scripts/dependent.sh 0
+
+    cat > pre-commit-build.yml <<'EOF'
+schema: 3
+
+hooks:
+  local:
+    scripts:
+      - id: dependent
+        path: ./scripts/dependent.sh
+        depends:
+          - missing=0
+EOF
+
+    run_sut
+
+    assert_status 1
+    assert_contains "$STDERR" "depends on 'missing'" "stderr"
+    assert_file_missing .git/hooks/pre-commit
+}
+
+test_invalid_dependency_fails() {
+    local entry
+
+    write_stub_script scripts/check.sh 0
+    write_stub_script scripts/dependent.sh 0
+
+    # Missing status, non-numeric status and an attempt to inject code.
+    for entry in 'check' 'check=ok' 'check=0;touch injected'; do
+        cat > pre-commit-build.yml <<EOF
+schema: 3
+
+hooks:
+  local:
+    scripts:
+      - id: check
+        path: ./scripts/check.sh
+        store: true
+      - id: dependent
+        path: ./scripts/dependent.sh
+        depends:
+          - "${entry}"
+EOF
+
+        run_sut
+
+        assert_status 1
+        assert_contains "$STDERR" "invalid dependency" "stderr for '$entry'"
+        assert_file_missing .git/hooks/pre-commit
+    done
+}
+
+test_store_cannot_be_combined_with_expect_or_return() {
+    local field
+
+    write_stub_script scripts/check.sh 0
+
+    for field in expect return; do
+        cat > pre-commit-build.yml <<EOF
+schema: 3
+
+hooks:
+  local:
+    scripts:
+      - id: check
+        path: ./scripts/check.sh
+        store: true
+        ${field}: true
+EOF
+
+        run_sut
+
+        assert_status 1
+        assert_contains "$STDERR" "cannot combine 'store'" "stderr for '$field'"
+        assert_file_missing .git/hooks/pre-commit
+    done
+}
+
+test_invalid_store_value_fails() {
+    write_stub_script scripts/check.sh 0
+
+    cat > pre-commit-build.yml <<'EOF'
+schema: 3
+
+hooks:
+  local:
+    scripts:
+      - id: check
+        path: ./scripts/check.sh
+        store: yes-please
+EOF
+
+    run_sut
+
+    assert_status 1
+    assert_contains "$STDERR" "invalid 'store' value" "stderr"
+    assert_file_missing .git/hooks/pre-commit
+}
+
+test_store_and_depends_require_schema_3() {
+    write_stub_script scripts/check.sh 0
+    write_stub_script scripts/dependent.sh 0
+
+    cat > pre-commit-build.yml <<'EOF'
+schema: 2
+
+hooks:
+  local:
+    scripts:
+      - id: check
+        path: ./scripts/check.sh
+        store: true
+EOF
+
+    run_sut
+
+    assert_status 1
+    assert_contains "$STDERR" "require 'schema: 3'" "stderr"
+    assert_file_missing .git/hooks/pre-commit
+
+    cat > pre-commit-build.yml <<'EOF'
+schema: 2
+
+hooks:
+  local:
+    scripts:
+      - id: dependent
+        path: ./scripts/dependent.sh
+        depends:
+          - check=0
+EOF
+
+    run_sut
+
+    assert_status 1
+    assert_contains "$STDERR" "require 'schema: 3'" "stderr"
+    assert_file_missing .git/hooks/pre-commit
 }
 
 # -------------- #

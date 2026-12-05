@@ -22,12 +22,12 @@ ensure_go_project() {
     local MODULE
 
     MODULES="$1"
-    if [ "$MODULES" == "" ]; then
+    if [[ "$MODULES" == "" ]]; then
         MODULES="."
     fi
 
     while IFS= read -r MODULE; do
-        if [ ! -f "${MODULE}/go.mod" ]; then
+        if [[ ! -f "${MODULE}/go.mod" ]]; then
             echo -e "${YELLOW}\nNot a Go project: go.mod not found in ${MODULE}.${RESET}"
             exit 1
         fi
@@ -40,13 +40,13 @@ ensure_go_staged() {
     local FILTERED
 
     MODULES="$1"
-    if [ "$MODULES" == "" ]; then
+    if [[ "$MODULES" == "" ]]; then
         MODULES="."
     fi
 
     FILTERED=$(staged_go_modules "$MODULES")
 
-    if [ -z "$FILTERED" ]; then
+    if [[ -z "$FILTERED" ]]; then
         echo -e "${YELLOW}\nNo Go files are staged in any of the specified modules.${RESET}"
         exit 1
     fi
@@ -60,7 +60,7 @@ discover_go_modules() {
 
     while IFS= read -r -d '' FILE; do
         DIR=$(dirname "$FILE")
-        if [ "$DIR" != "." ]; then
+        if [[ "$DIR" != "." ]]; then
             case "/$DIR/" in */testdata/*|*/vendor/*|*/_*|*/.*) continue ;; esac
         fi
         printf '%s\n' "$DIR"
@@ -69,7 +69,7 @@ discover_go_modules() {
 
 # discover_staged_go_modules prints, once each, the modules that the staged changes touch.
 discover_staged_go_modules() {
-     staged_go_modules "$(discover_go_modules)"
+    staged_go_modules "$(discover_go_modules)"
 }
 
 # staged_go_modules prints, once each, which of the given modules (one per line; "." is the
@@ -91,7 +91,7 @@ staged_go_modules() {
 
     while IFS= read -r -d '' FILE; do
         while IFS= read -r MODULE; do
-            if [ "$MODULE" = "." ] || [[ "$FILE" == "$MODULE/"* ]]; then
+            if [[ "$MODULE" == "." ]] || [[ "$FILE" == "$MODULE/"* ]]; then
                 printf '%s\n' "$MODULE"
                 break
             fi
@@ -118,7 +118,7 @@ resolve_go_modules() {
         fi
 
         MODULES=$(discover_go_modules)
-        if [ -z "$MODULES" ]; then
+        if [[ -z "$MODULES" ]]; then
             echo -e "${YELLOW}\nNo Go modules found.${RESET}" >&2
             return 1
         fi
@@ -142,14 +142,4 @@ resolve_go_modules() {
     done
 
     printf '%s\n' "${DECLARED[@]}" | sed -e 's|^\./||' -e 's|/*$||' -e 's|^$|.|' | awk '!seen[$0]++'
-}
-
-# module_label prints how a module is shown to people: "(root)" for the repository root,
-# its path otherwise.
-module_label() {
-    if [ "$1" = "." ]; then
-        printf '(root)\n'
-    else
-        printf '%s\n' "$1"
-    fi
 }

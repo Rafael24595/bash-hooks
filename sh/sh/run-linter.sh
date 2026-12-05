@@ -9,22 +9,21 @@ _DETAILS="Runs bash syntax and shellcheck to find errors in staged Shell files."
 source ./scripts/colors.sh
 
 # Ensure that shellcheck is installed
-if ! command -v shellcheck &> /dev/null
-then
+if ! command -v shellcheck &> /dev/null; then
     echo -e "${RED}\nshellcheck could not be found. Please install it to proceed.${RESET}"
     exit 1
 fi
 
 STAGED_FILES=$(git diff --name-only --cached --diff-filter=ACMR)
 # Check if no files are staged
-if [ -z "$STAGED_FILES" ]; then
+if [[ -z "$STAGED_FILES" ]]; then
     echo -e "${GREEN}\nNo files are staged for commit.${RESET}\n"
     exit 0
 fi
 
 STAGED_FILES=$(echo "$STAGED_FILES" | grep -E '(^[^.]+$|\.sh$)')
 # Check if no files are staged
-if [ -z "$STAGED_FILES" ]; then
+if [[ -z "$STAGED_FILES" ]]; then
     echo -e "${GREEN}\nNo Shell files are staged for commit.${RESET}\n"
     exit 0
 fi

@@ -20,7 +20,7 @@ read_staged_project_version() {
         head -n 1 |
         cut -d'"' -f2)
 
-    if [ -z "$PROJECT_VERSION" ]; then
+    if [[ -z "$PROJECT_VERSION" ]]; then
         echo -e "${RED}\nError: The project version was not found in $PROJECT_FILE.${RESET}" >&2
         return 1
     fi

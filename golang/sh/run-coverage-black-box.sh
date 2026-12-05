@@ -7,12 +7,11 @@ _DETAILS="Runs black-box tests on Go packages and calculates code coverage. By d
 # Import color codes from colors.sh
 # shellcheck disable=SC1091
 source ./scripts/colors.sh
+# Import utility functions from math.sh
+# shellcheck disable=SC1091
+source ./tools/sh/math.sh
 
-MIN_COVERAGE=$1
-if [ -z "$MIN_COVERAGE" ]; then
-    echo -e "${RED}Minimum coverage percentage not specified.${RESET}"
-    exit 1
-fi
+MIN_COVERAGE=""
 
 VERBOSE=false
 SUCCESS_EMPTY=false
@@ -36,14 +35,32 @@ for FLAG in "$@"; do
         --p=*)
             PACKAGE_LIST+=("${FLAG#*=}")
             ;;
-        *)
+        -*)
             echo -e "${RED}\nError: unknown option: $FLAG${RESET}"
             exit 2
+            ;;
+        *)
+            if [[ -n "$MIN_COVERAGE" ]]; then
+                echo -e "${RED}\nError: unexpected argument: $FLAG${RESET}"
+                exit 2
+            fi
+
+            MIN_COVERAGE=$FLAG
             ;;
     esac
 done
 
-if [ -f coverage.out ]; then
+if [[ -z "$MIN_COVERAGE" ]]; then
+    echo -e "${RED}Minimum coverage percentage not specified.${RESET}"
+    exit 1
+fi
+
+if [[ ! "$MIN_COVERAGE" =~ ^[0-9]+([.][0-9]+)?$ ]] || is_float_greater_than "$MIN_COVERAGE" 100; then
+    echo -e "${RED}\nError: invalid minimum coverage percentage: ${MIN_COVERAGE}${RESET}"
+    exit 2
+fi
+
+if [[ -f coverage.out ]]; then
     rm -f coverage.out
 fi
 
@@ -53,7 +70,7 @@ process_package() {
     local PACKAGE_TEST="$1"
     local PACKAGE_SOURCE=${PACKAGE_TEST/test/src}
 
-    if [ ! -d "$PACKAGE_SOURCE" ] || ! find "$PACKAGE_SOURCE" -maxdepth 1 -type f -name "*.go" | grep -q .; then
+    if [[ ! -d "$PACKAGE_SOURCE" ]] || ! find "$PACKAGE_SOURCE" -maxdepth 1 -type f -name "*.go" | grep -q .; then
         return
     fi
 
@@ -77,13 +94,13 @@ process_package() {
 
     EXIT_CODE_GLOBAL=${EXIT_CODE_GLOBAL:-0}
     EXIT_CODE_VERBOSE=${EXIT_CODE_VERBOSE:-0}
-    if [ "$EXIT_CODE_GLOBAL" -ne 0 ] || [ "$EXIT_CODE_VERBOSE" -ne 0 ]; then
+    if [[ "$EXIT_CODE_GLOBAL" -ne 0 ]] || [[ "$EXIT_CODE_VERBOSE" -ne 0 ]]; then
         echo -e "${RED}Something went wrong during testing coverage calculation.${RESET}"
-        exit "$EXIT_CODE"
+        exit 1
     fi
 
-    if [ -f tmp_coverage.out ]; then
-        if [ ! -f coverage.out ]; then
+    if [[ -f tmp_coverage.out ]]; then
+        if [[ ! -f coverage.out ]]; then
             cat tmp_coverage.out > coverage.out
         else
             tail -n +2 tmp_coverage.out >> coverage.out
@@ -98,7 +115,7 @@ if [[ ${#PACKAGE_LIST[@]} -gt 0 ]]; then
     for PACKAGE_TEST in "${PACKAGE_LIST[@]}"; do
         process_package "$PACKAGE_TEST"
         EXIT_CODE=$?
-        if [ $EXIT_CODE -ne 0 ]; then
+        if [[ $EXIT_CODE -ne 0 ]]; then
             echo -e "${RED}Something went wrong during testing coverage calculation.${RESET}"
             exit $EXIT_CODE
         fi
@@ -107,7 +124,7 @@ else
     while read -r PACKAGE_TEST; do
         process_package "$PACKAGE_TEST"
         EXIT_CODE=$?
-        if [ $EXIT_CODE -ne 0 ]; then
+        if [[ $EXIT_CODE -ne 0 ]]; then
             echo -e "${RED}Something went wrong during testing coverage calculation.${RESET}"
             exit $EXIT_CODE
         fi
@@ -115,7 +132,7 @@ else
 fi
 
 
-if [ ! -f coverage.out ]; then
+if [[ ! -f coverage.out ]]; then
     if [[ "$SUCCESS_EMPTY" == true ]]; then
         echo -e "${GREEN}No tests found, but success is allowed.${RESET}"
         exit 0
@@ -126,7 +143,7 @@ if [ ! -f coverage.out ]; then
 fi
 
 COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | tr -d '%')
-if (( $(echo "$COVERAGE < $MIN_COVERAGE" | bc -l) )); then
+if is_float_less_than "$COVERAGE" "$MIN_COVERAGE"; then
     echo -e "${RED}Coverage $COVERAGE% is below threshold of $MIN_COVERAGE%${RESET}"
     exit 1
 else

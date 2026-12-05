@@ -29,12 +29,19 @@ run() {
 }
 
 fail() {
-    echo "    FAIL: $1" >&2
+    local MESSAGE=$1
+
+    local FIRST=${MESSAGE%%$'\n'*}
+    echo "    FAIL: $FIRST" >&2
+
+    local REST=${MESSAGE#*$'\n'}
+    if [[ "$REST" != "$MESSAGE" ]]; then
+        printf '%s\n' "          ${REST//$'\n'/$'\n'          }" >&2
+    fi
 
     if [[ -n "$STDERR" ]]; then
         echo "    --- stderr of last run ---" >&2
-        # shellcheck disable=SC2001
-        sed 's/^/    /' <<< "$STDERR" >&2
+        printf '%s\n' "    ${STDERR//$'\n'/$'\n'    }" >&2
     fi
 
     exit 1
@@ -111,7 +118,7 @@ assert_file_contains() {
     local file=$1
     local needle=$2
 
-    if ! grep -qF -- "$needle" "$file"; then
+    if [[ "$(<"$file")" != *"$needle"* ]]; then
         fail "file '$file' does not contain '$needle'"
     fi
 }
@@ -120,7 +127,7 @@ assert_file_not_contains() {
     local file=$1
     local needle=$2
 
-    if grep -qF -- "$needle" "$file"; then
+    if [[ "$(<"$file")" == *"$needle"* ]]; then
         fail "file '$file' unexpectedly contains '$needle'"
     fi
 }
@@ -130,6 +137,6 @@ assert_file_equals() {
     local expected=$2
 
     if [[ "$(<"$file")" != "$expected" ]]; then
-        fail "file '$file' does not have the expected content"
+        fail "file '$file' does not have the expected content:"$'\n'"$(diff <(printf '%s\n' "$expected") "$file")"
     fi
 }

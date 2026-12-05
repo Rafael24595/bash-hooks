@@ -46,6 +46,7 @@ Start from the [configuration template](https://github.com/Rafael24595/bash-hook
 | --- | --- |
 | `1` | Initial format. Used when `schema` is not specified. |
 | `2` | Adds [inline scripts](#inline-scripts). |
+| `3` | Adds [`store` and `depends`](#store-and-depends). |
 
 `schema` must be a positive integer. If it is newer than the one supported by the installer, the build fails without changing the existing hook; run `bash-hooks --update` to get a newer installer.
 
@@ -55,14 +56,7 @@ Installers before 0.21.0 ignore `schema`, so they cannot reject newer files.
 
 #### Migrating to a newer schema
 
-`bash-hooks --schema` upgrades the input file to the highest schema supported by the installer, one version at a time, and prints what each version changed:
-
-```text
-$ bash-hooks --schema
- - Schema 2: adds inline scripts
-
-Schema updated from 1 to 2 in './pre-commit-build.yml'.
-```
+`bash-hooks --schema` upgrades the input file to the highest schema supported by the installer, one version at a time, and prints what each version changed.
 
 - Only the top-level `schema` line is changed or added (before `hooks:`); comments are kept.
 - A file that already uses the supported schema is left untouched.
@@ -78,8 +72,21 @@ These fields are used by remote and local script entries:
 | `disabled` | Whether the script is disabled. |
 | `expect` | Expected execution result: `true` for exit code `0`, `false` for a non-zero exit code. |
 | `return` | Configured return behavior: `true` for `1`, `false` for `0`. |
-| `flags` | Flags passed to the script, specified without the `--` prefix. |
 | `args` | Arguments passed to the script. |
+| `flags` | Flags passed to the script, specified without the `--` prefix. |
+| `store` | Whether to keep the exit code for later scripts instead of evaluating it. See [Store and depends](#store-and-depends). |
+| `depends` | Conditions on stored exit codes that must be met for the script to run. See [Store and depends](#store-and-depends). |
+
+The script receives the flags first, then the arguments, whatever their order in the file:
+
+```yaml
+args:
+  - test
+flags:
+  - module=apps/web
+```
+
+runs `script.sh --module=apps/web test`. A local script that reads its first argument as `$1` must take into account that, when flags are configured, `$1` is the first flag.
 
 ### Remote script fields
 
@@ -118,7 +125,7 @@ Inline code behaves like a script:
 
 - It runs in a subshell, so `exit` only ends that script and the hook continues with the next one.
 - Its exit code is evaluated with `expect` and `return`, and exit code `2` fails the hook, as for any other script.
-- `args` and `flags` are available as `"$@"`.
+- `flags` and `args` are available as `"$@"`.
 - It is written to the hook exactly as typed: quotes, `$` and backslashes are not modified.
 - It runs from the workspace root, like local scripts.
 - It requires `schema: 2` or later.
@@ -126,6 +133,41 @@ Inline code behaves like a script:
 Inline code is indented inside the generated hook, so heredocs (`<<EOF`) are not supported. Use a script with `path` when more complex code is needed.
 
 See the [configuration template](https://github.com/Rafael24595/bash-hooks/blob/main/pre-commit-build.template.yml) for a complete example.
+
+### Store and depends
+
+`store` and `depends` let the result of one script decide whether later scripts run.
+
+A script with `store: true` does not stop the hook when it fails. Its exit code is printed and kept, so that later scripts can depend on it. Exit code `2` still fails the hook, as for any other script.
+
+`depends` lists conditions as `<id>=<exit code>`. The script runs only if every listed script ran and exited with that code. Otherwise it is skipped with a message, and the hook continues:
+
+```yaml
+schema: 3
+
+hooks:
+  local:
+    scripts:
+      - id: check-staged
+        path: ./tools/sh/check-staged.sh
+        store: true
+
+      - id: run-linter
+        path: ./sh/sh/run-linter.sh
+        depends:
+          - check-staged=0
+```
+
+Here `run-linter` runs only when `check-staged` exits with `0`, that is, when there are staged files.
+
+- A dependency must be an earlier script with `store: true`. Remote scripts are loaded before local ones, so a local script can depend on a remote one, but not the other way round.
+- The exit code must be a non-negative integer. Only exact matches are supported.
+- A script that is skipped because of `depends` does not store a result, even if it has `store: true`, so scripts that depend on it are skipped too.
+- A dependency disabled with `--disable` does not run and stores nothing, so the scripts that depend on it are skipped.
+- `store` cannot be combined with `expect` or `return`, because a stored result is not evaluated.
+- Both fields require `schema: 3` or later.
+
+The build fails, keeping the existing hook, if a dependency is malformed, refers to an unknown or later script, or refers to a script without `store: true`.
 
 ### Hook generation
 
@@ -142,6 +184,8 @@ Scripts can use the following exit codes to control hook execution:
 | `2` | Indicates an invalid argument or unsupported option. The hook immediately fails, regardless of the configured `expect` and `return` values. |
 
 Exit code `2` is reserved by `bash-hooks` for argument validation errors and should be used by scripts when receiving unknown or invalid options.
+
+Scripts with `store: true` are the exception for `0` and `1`: their exit code is kept for [`depends`](#store-and-depends) instead of determining the hook result.
 
 ## Global Installation
 
@@ -193,12 +237,7 @@ By default, the `bash-hooks` script is located in the same workspace as the inst
 | `-v`, `--version` | Displays the installer version, the project release it belongs to and the highest configuration schema it supports. |
 | `-u`, `--update[=<project-tag>]` | Updates the installer from the given project release, or from the main branch if no tag is provided. |
 
-The installer and the project are versioned separately. `--update` expects a **project** release tag, which is the version shown in parentheses by `--version`:
-
-```text
-$ bash-hooks --version
-bash-hooks 0.21.0 (project 0.26.0, schema 2)
-```
+The installer and the project are versioned separately. `--update` expects a **project** release tag, which is the version shown in parentheses by `--version`.
 
 **Build**
 
@@ -380,7 +419,6 @@ Runs `golangci-lint` in every selected module and reports the issues of the stag
 | Flag | Description |
 |---|---|
 | `--verbose`, `--v` | Shows the full output of `golangci-lint` for each module. By default only the summary is shown. |
-| `--install`, `--i` | Installs the latest version of `golangci-lint` if it is not already installed. |
 | `--strict`, `--s` | Enables strict mode: any issue fails the check, whether its file is staged or not. |
 | `--enable=<lnt>`, `--e=<lnt>` | Enables a specific linter. Can be specified multiple times. Linters are combined into a comma-separated list. |
 | `--module=<path>`, `--m=<path>` | Lints the given modules. See [Go modules](#go-modules). |
@@ -401,7 +439,7 @@ The script exits with code `1` when any module failed.
 
 **Dependencies**
 
-- `golangci-lint` — `1.62.0` ([GitHub](https://github.com/golangci/golangci-lint)); `--path-prefix` is required.
+- `golangci-lint` — `1.62.0` ([GitHub](https://github.com/golangci/golangci-lint)); `--path-prefix` is required. It must be installed beforehand; see the [installation guide](https://golangci-lint.run/welcome/install/).
 
 #### `run-tests.sh`
 
@@ -467,7 +505,6 @@ Runs `govulncheck` on each selected Go module to check its dependencies for know
 | Flag | Description |
 |---|---|
 | `--verbose`, `--v` | Shows the full output of `govulncheck` for each module. By default only the summary is shown. |
-| `--install`, `--i` | Installs the latest version of `govulncheck` if it is not already installed. |
 | `--module=<path>`, `--m=<path>` | Scans the given modules. See [Go modules](#go-modules). |
 | `--discover`, `--d` | Scans every module of the repository. See [Go modules](#go-modules). |
 
@@ -487,7 +524,7 @@ The script exits with code `1` when any module failed.
 
 **Dependencies**
 
-- `govulncheck` — `v1.1.4` ([GitHub](https://github.com/golang/vuln))
+- `govulncheck` — `v1.1.4` ([GitHub](https://github.com/golang/vuln)). It must be installed beforehand, for example with `go install golang.org/x/vuln/cmd/govulncheck@v1.1.4`; `$(go env GOPATH)/bin` must be in `PATH`.
 
 #### `run-coverage-black-box.sh`
 
@@ -508,33 +545,116 @@ Runs black-box tests on Go packages and calculates code coverage. By default, it
 
 ### Node.js
 
-#### `run-npm-run.sh`
+#### Node packages
 
-Executes an npm script based on a configurable argument.
+By default, the Node scripts work on the package at the repository root (`package.json` in the workspace root). Scripts that support it can work on other packages, or on several:
 
-**Arguments**
+| Flag | Description |
+|---|---|
+| `--module=<path>`, `--m=<path>` | Works on the package in `<path>`, relative to the repository root. Can be specified multiple times, or as a comma-separated list. `.` is the root package. |
+| `--discover`, `--d` | Works on every package of the repository: every tracked or staged `package.json`, except those under `node_modules`. Cannot be combined with `--module`. |
 
-- Script name (e.g., `build`, `dev`, `test`).
+Paths must stay inside the repository and use `/`: absolute paths, `..` and `\` are rejected with exit code `2`. With `--discover`, a repository without any `package.json` exits with code `1`.
 
-**Dependencies**
+A package is a directory with a `package.json`; lock files are not used to find packages, since in a workspace they only live at the root. A staged file belongs to its nearest package, and changes to `package.json` or to a lock file (`package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lock`, `bun.lockb`) touch the package too, as a dependency update does.
 
-- `node` — Tested with Node.js v18+, but should work with other versions ([Official website](https://nodejs.org/en)).
+#### `check-node-context.sh`
 
-#### `run-eslint.sh`
-
-Runs ESLint to analyze code consistency and identify errors.
+Executes checks to validate whether the current project is a valid Node project.
 
 **Flags**
 
 | Flag | Description |
 |---|---|
-| `--force-all`, `--fa` | Runs ESLint on all configured project files. If omitted, only staged files are analyzed. |
+| `--project`, `--p` | Verifies that every package has a `package.json`. |
+| `--js-staged`, `--js` | Checks that the staged changes touch at least one of the packages with JavaScript files (`*.js`, `*.mjs`, `*.cjs`, `*.jsx`), its `package.json` or a lock file. |
+| `--ts-staged`, `--ts` | Same as `--js`, with TypeScript files (`*.ts`, `*.mts`, `*.cts`, `*.tsx`). Can be combined with `--js`. |
+| `--install`, `--i` | Verifies if Node is installed. |
+| `--module=<path>`, `--m=<path>` | Checks the given packages. See [Node packages](#node-packages). |
+| `--discover`, `--d` | Checks every package of the repository. See [Node packages](#node-packages). |
+
+If none of `--project`, `--js`, `--ts` or `--install` is selected, all checks are executed, with both `--js` and `--ts`. `--module` and `--discover` only choose which packages are checked.
 
 **Dependencies**
 
 - `node` — Tested with Node.js v18+, but should work with other versions ([Official website](https://nodejs.org/en)).
-- `eslint` — `9.34.0` ([npm](https://www.npmjs.com/package/eslint)).
-- `eslint-formatter-unix` — `8.40.0` ([npm](https://www.npmjs.com/package/eslint-formatter-unix)).
+
+#### `run-npm-run.sh`
+
+Runs an npm script in one or more packages.
+
+**Usage**
+
+```text
+run-npm-run.sh [flags] <script> [script arguments]
+```
+
+Flags go first. The first argument that is not a flag is the npm script to run, and everything after it is passed to that script (as `npm run <script> -- <script arguments>`):
+
+```bash
+run-npm-run.sh --module=apps/web,libs/ui test --coverage
+```
+
+runs `npm run test -- --coverage` in `apps/web` and in `libs/ui`.
+
+**Flags**
+
+| Flag | Description |
+|---|---|
+| `--module=<path>`, `--m=<path>` | Runs the script in the given packages. See [Node packages](#node-packages). |
+| `--verbose`, `--v` | Shows the output of the script also when it succeeds; otherwise it is only shown on failure. |
+
+`--discover` is not supported: a package that should run the script is named with `--module`. For npm workspaces, a root script such as `npm run test --workspaces --if-present` runs it in every package.
+
+A package without `package.json`, or whose `package.json` does not define the script, fails. Without a script name, with an unknown flag, or with an invalid `--module` path, the script exits with code `2`.
+
+**Dependencies**
+
+- `node` — Tested with Node.js v18+, but should work with other versions ([Official website](https://nodejs.org/en)).
+- `npm` — 7.20 or later, for `npm pkg`.
+
+#### `run-eslint.sh`
+
+Runs ESLint on the JavaScript and TypeScript files of one or more packages.
+
+**Flags**
+
+| Flag | Description |
+|---|---|
+| `--module=<path>`, `--m=<path>` | Lints the given packages. See [Node packages](#node-packages). |
+| `--discover`, `--d` | Lints every package of the repository. See [Node packages](#node-packages). |
+| `--strict`, `--s` | Lints all the files of each package, not only the staged ones. |
+| `--force-all`, `--fa` | Alias of `--strict`. |
+| `--max-warnings` | Fails when ESLint reports any warning (`--max-warnings=0`). Without it, warnings are shown but do not fail the check. |
+
+By default, only the staged JavaScript and TypeScript files are linted (`*.js`, `*.mjs`, `*.cjs`, `*.jsx`, `*.ts`, `*.mts`, `*.cts`, `*.tsx`); deleted files are left out. Each file belongs to the nearest of the selected packages, and ESLint runs once per package, from the package directory, so each package uses its own configuration. Packages without staged files are skipped and do not fail the check.
+
+ESLint prints nothing when there are no problems, so its output, when there is any, is always shown. The paths in the output are relative to the repository root. The warning limit of `--max-warnings` applies to each package, not to the total.
+
+Each package ends with one of these results:
+
+| Result | Meaning |
+|---|---|
+| `passed` | ESLint found no errors. |
+| `no staged files` | The package has no staged JavaScript or TypeScript files; it does not fail the check. |
+| `lint errors` | ESLint found errors, or warnings with `--max-warnings`. |
+| `ESLint error` | ESLint could not run, for example because of an invalid configuration. |
+| `no ESLint` | ESLint is not installed in the package or in one of its parent folders. |
+| `no package.json` | The package has no `package.json`. |
+
+The check fails if any package fails. With an unknown flag, or an invalid `--module` path, the script exits with code `2`.
+
+ESLint is run with `npx --no`, so it must be installed in the project: it is never downloaded during the commit.
+
+ESLint lints the files as they are in the working tree. If a file is only partially staged (for example with `git add -p`), the unstaged changes are linted too.
+
+Without `--strict`, the staged files are passed to ESLint explicitly. If one of them matches an `ignores` pattern of the ESLint configuration, ESLint reports a warning for it, which fails the check with `--max-warnings`.
+
+**Dependencies**
+
+- `node` — Tested with Node.js v18+, but should work with other versions ([Official website](https://nodejs.org/en)).
+- `npm` — 7 or later, for `npx --no`.
+- `eslint` — Installed in the project; tested with `10.x` ([npm](https://www.npmjs.com/package/eslint)).
 
 ### Elixir/Mix
 

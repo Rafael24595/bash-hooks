@@ -1,12 +1,15 @@
 #!/bin/bash
 
-_VERSION="1.4.0"
+_VERSION="2.0.0"
 _PACKAGE="run-linter"
 _DETAILS="Runs golangci-lint to find errors in staged Go files."
 
 # Import color codes from colors.sh
 # shellcheck disable=SC1091
 source ./scripts/colors.sh
+# Import color codes from utils.sh
+# shellcheck disable=SC1091
+source ./scripts/utils.sh
 # Import utility functions from string.sh
 # shellcheck disable=SC1091
 source ./tools/sh/string.sh
@@ -23,7 +26,6 @@ INDENT=" "
 
 VERBOSE=false
 
-INSTALL=false
 STRICT=false
 ENABLE=()
 
@@ -34,9 +36,6 @@ for FLAG in "$@"; do
     case "$FLAG" in
         --verbose | --v)
             VERBOSE=true
-            ;;
-        --install | --i)
-            INSTALL=true
             ;;
         --strict | --s)
             STRICT=true
@@ -59,22 +58,8 @@ for FLAG in "$@"; do
 done
 
 if ! command -v golangci-lint &> /dev/null; then
-    if [[ "$INSTALL" == true ]]; then
-        echo -e "${GREEN}Installing golangci-lint...${RESET}"
-
-        ensure_go_installed
-
-        go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest || exit 1
-        if ! command -v golangci-lint &> /dev/null; then
-            echo -e "${RED}\ngolangci-lint was installed but is not in PATH (add \$(go env GOPATH)/bin).${RESET}"
-            exit 1
-        fi
-
-        echo -e "${GREEN}golangci-lint installed.${RESET}"
-    else
-        echo -e "${RED}\ngolangci-lint could not be found. Please install it to proceed.${RESET}"
-        exit 1
-    fi
+    echo -e "${RED}\ngolangci-lint could not be found. Please install it to proceed.${RESET}"
+    exit 1
 fi
 
 echo -e "${BOLD}\nRunning golangci-lint...\n${RESET}"
@@ -161,7 +146,7 @@ lint_module() {
 
     PLAIN=$(sed -E -e 's/\x1B\[[0-9;]*[mK]//g' -e 's/\\/\//g' <<< "$OUTPUT" | tr -d '\r')
 
-    if [ "$EXIT_CODE" -ne 0 ] && [ "$EXIT_CODE" -ne 1 ]; then
+    if [[ "$EXIT_CODE" -ne 0 ]] && [[ "$EXIT_CODE" -ne 1 ]]; then
         record_result "$MODULE" error 0 0 "" "" "$(tail -n 15 <<< "$PLAIN")"
         return
     fi
@@ -242,7 +227,7 @@ print_summary() {
             error)  COLOR=$RED;   TEXT="✗ golangci-lint failed" ;;
         esac
 
-        if [ "${RESULT_STATUS[I]}" != passed ]; then
+        if [[ "${RESULT_STATUS[I]}" != passed ]]; then
             FAILED=$((FAILED + 1))
         fi
 

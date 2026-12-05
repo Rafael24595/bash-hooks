@@ -17,7 +17,7 @@ mix test --no-start --warnings-as-errors
 
 TEST_EXIT_CODE=$?
 
-if [ $TEST_EXIT_CODE -ne 0 ]; then
+if [[ $TEST_EXIT_CODE -ne 0 ]]; then
     echo -e "${RED}\nError: Some tests failed. Please fix them before committing.${RESET}"
     exit $TEST_EXIT_CODE
 fi

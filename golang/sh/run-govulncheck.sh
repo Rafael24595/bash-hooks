@@ -1,12 +1,15 @@
 #!/bin/bash
 
-_VERSION="1.2.0"
+_VERSION="2.0.0"
 _PACKAGE="run-govulncheck"
 _DETAILS="Executes govulncheck to check for vulnerabilities in dependencies."
 
 # Import color codes from colors.sh
 # shellcheck disable=SC1091
 source ./scripts/colors.sh
+# Import color codes from utils.sh
+# shellcheck disable=SC1091
+source ./scripts/utils.sh
 # Import utility functions from string.sh
 # shellcheck disable=SC1091
 source ./tools/sh/string.sh
@@ -27,8 +30,6 @@ INDENT=" "
 
 VERBOSE=false
 
-INSTALL=false
-
 DISCOVER=false
 DECLARED=()
 
@@ -36,9 +37,6 @@ for FLAG in "$@"; do
     case "$FLAG" in
         --verbose | --v)
             VERBOSE=true
-            ;;
-        --install | --i)
-            INSTALL=true
             ;;
         --discover | --d)
             DISCOVER=true
@@ -55,22 +53,8 @@ for FLAG in "$@"; do
 done
 
 if ! command -v govulncheck &> /dev/null; then
-    if [[ "$INSTALL" == true ]]; then
-        echo -e "${GREEN}Installing govulncheck...${RESET}"
-
-        ensure_go_installed
-
-        go install golang.org/x/vuln/cmd/govulncheck@latest || exit 1
-        if ! command -v govulncheck &> /dev/null; then
-            echo -e "${RED}\ngovulncheck was installed but is not in PATH (add \$(go env GOPATH)/bin).${RESET}"
-            exit 1
-        fi
-
-        echo -e "${GREEN}govulncheck installed.${RESET}"
-    else
-        echo -e "${RED}\ngovulncheck could not be found. Please install it to proceed.${RESET}"
-        exit 1
-    fi
+    echo -e "${RED}\ngovulncheck could not be found. Please install it to proceed.${RESET}"
+    exit 1
 fi
 
 echo -e "${BOLD}\nRunning govulncheck...\n${RESET}"
@@ -139,7 +123,7 @@ scan_module() {
         indent "$INDENT" "$OUTPUT"
     fi
 
-    if [ "$EXIT_CODE" -ne 0 ] && [ "$EXIT_CODE" -ne 3 ]; then
+    if [[ "$EXIT_CODE" -ne 0 ]] && [[ "$EXIT_CODE" -ne 3 ]]; then
         record_result "$MODULE" error - - - "" "$(tail -n 15 <<< "$OUTPUT")"
         return
     fi
@@ -175,8 +159,8 @@ scan_module() {
         fi
     done <<< "$OUTPUT"
 
-    if [ "$EXIT_CODE" -eq 3 ]; then
-        if [ -z "$REPORT" ]; then
+    if [[ "$EXIT_CODE" -eq 3 ]]; then
+        if [[ -z "$REPORT" ]]; then
             REPORT=$(tail -n 15 <<< "$OUTPUT")
         fi
 
@@ -230,7 +214,7 @@ print_summary() {
                 ;;
         esac
 
-        if [ "${RESULT_STATUS[I]}" != passed ]; then
+        if [[ "${RESULT_STATUS[I]}" != passed ]]; then
             FAILED=$((FAILED + 1))
         fi
 

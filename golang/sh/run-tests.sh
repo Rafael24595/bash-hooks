@@ -7,6 +7,9 @@ _DETAILS="Run all Go tests."
 # Import color codes from colors.sh
 # shellcheck disable=SC1091
 source ./scripts/colors.sh
+# Import color codes from utils.sh
+# shellcheck disable=SC1091
+source ./scripts/utils.sh
 # Import utility functions from math.sh
 # shellcheck disable=SC1091
 source ./tools/sh/math.sh
@@ -183,7 +186,7 @@ run_flow() {
 
     LABEL="${POSITION} ${REFERENCE}"
 
-    if [ -n "$FLOW" ]; then
+    if [[ -n "$FLOW" ]]; then
         FLOW_ARGS+=("$FLOW")
     fi
 
@@ -198,26 +201,26 @@ run_flow() {
     OUTPUT=$(cd "$MODULE" && go test "${FLOW_ARGS[@]}" ./... 2>&1)
     EXIT_CODE=$?
 
-    if [[ "$VERBOSE" == true ]] || [ "$EXIT_CODE" -ne 0 ]; then
+    if [[ "$VERBOSE" == true ]] || [[ "$EXIT_CODE" -ne 0 ]]; then
         indent "$INDENT" "$OUTPUT"
     fi
 
     TOTAL=$(grep -c '^=== RUN' <<< "$OUTPUT")
 
-    if [[ "$COVERAGE_ENABLED" == true ]] && [ -s "$COVER_FILE" ]; then
+    if [[ "$COVERAGE_ENABLED" == true ]] && [[ -s "$COVER_FILE" ]]; then
         COVERAGE=$(cd "$MODULE" && go tool cover -func="$COVER_FILE" | awk '/^total:/ {print $3}')
     fi
 
     echo -e "\n${INDENT}${BOLD}Total tests run: ${YELLOW}${TOTAL}${RESET}"
 
-    if [ -n "$COVERAGE" ]; then
+    if [[ -n "$COVERAGE" ]]; then
         echo -e "${INDENT}${BOLD}Code coverage: ${YELLOW}${COVERAGE}${RESET}"
     fi
 
-    if [ "$EXIT_CODE" -ne 0 ]; then
+    if [[ "$EXIT_CODE" -ne 0 ]]; then
         FAILED_TESTS=$(grep '^--- FAIL:' <<< "$OUTPUT" | awk '{print $3}')
 
-        if [ -z "$FAILED_TESTS" ]; then
+        if [[ -z "$FAILED_TESTS" ]]; then
             record_result "$MODULE" "$LABEL" error "$TOTAL" "$COVERAGE" "" "" "$(tail -n 15 <<< "$OUTPUT")"
             return
         fi
@@ -228,7 +231,7 @@ run_flow() {
         return
     fi
 
-    if [ -n "$COVERAGE" ] && is_float_less_than "${COVERAGE%\%}" "$COVERAGE_THRESHOLD"; then
+    if [[ -n "$COVERAGE" ]] && is_float_less_than "${COVERAGE%\%}" "$COVERAGE_THRESHOLD"; then
         MESSAGE="Coverage ${COVERAGE} is below the required ${COVERAGE_THRESHOLD}%."
         record_result "$MODULE" "$LABEL" low-coverage "$TOTAL" "$COVERAGE" "" "" "$MESSAGE"
         return
@@ -292,12 +295,12 @@ print_summary() {
                 ;;
         esac
 
-        if [ "${RESULT_STATUS[I]}" != passed ]; then
+        if [[ "${RESULT_STATUS[I]}" != passed ]]; then
             FAILED=$((FAILED + 1))
         fi
 
         COVERAGE=${RESULT_COVERAGE[I]}
-        if [ -z "$COVERAGE" ]; then
+        if [[ -z "$COVERAGE" ]]; then
             COVERAGE="-"
         fi
 
@@ -313,7 +316,7 @@ print_summary() {
     echo -e "\n${RED}${BOLD}Failures: ${RESET}"
 
     for I in "${!LABELS[@]}"; do
-        if [ "${RESULT_STATUS[I]}" = passed ]; then
+        if [[ "${RESULT_STATUS[I]}" == passed ]]; then
             continue
         fi
 
@@ -325,7 +328,7 @@ print_summary() {
         TEST_COUNT=$(grep -c . <<< "$FAILED_TESTS")
         PACKAGE_COUNT=$(grep -c . <<< "$FAILED_PACKAGES")
 
-        if [ "${RESULT_STATUS[I]}" = failed ]; then
+        if [[ "${RESULT_STATUS[I]}" == failed ]]; then
             echo "    Failed tests (${TEST_COUNT}):"
             indent "      - " "$FAILED_TESTS"
             echo "    Failed packages (${PACKAGE_COUNT}):"

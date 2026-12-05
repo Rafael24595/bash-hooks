@@ -7,6 +7,9 @@ _DETAILS="Run fieldalignment analysis tool."
 # Import color codes from colors.sh
 # shellcheck disable=SC1091
 source ./scripts/colors.sh
+# Import color codes from utils.sh
+# shellcheck disable=SC1091
+source ./scripts/utils.sh
 # Import utility functions from string.sh
 # shellcheck disable=SC1091
 source ./tools/sh/string.sh
@@ -68,7 +71,7 @@ echo -e "${BOLD}\nRunning fieldalignment...\n${RESET}"
 REPO_ROOT=$(git rev-parse --show-toplevel)
 
 STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACMR)
-if [ -z "$STAGED_FILES" ]; then
+if [[ -z "$STAGED_FILES" ]]; then
     echo -e "${GREEN}\nNo Go files staged for commit. Cannot run fieldalignment.${RESET}"
     exit 0
 fi

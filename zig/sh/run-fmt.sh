@@ -31,7 +31,7 @@ fi
 echo -e "${BOLD}\nChecking staged Zig files format...${RESET}"
 
 FILES=$(zig fmt --check "${STAGED_FILES[@]}")
-if [ -z "$FILES" ]; then
+if [[ -z "$FILES" ]]; then
   echo -e "${GREEN}\nNo unformatted files found.${RESET}"
   exit 0
 fi
@@ -49,7 +49,7 @@ fi
 echo -e "${BOLD}Fix the unformatting files...${RESET}\n"
 
 for FILE in $FILES; do
-  if [ -f "$FILE" ]; then
+  if [[ -f "$FILE" ]]; then
       echo -e " Formatting '${BOLD}$FILE${RESET}'..."
       _=$(zig fmt "$FILE")
       git add "$FILE"
