@@ -1,6 +1,6 @@
 #!/bin/bash
 
-_VERSION="1.2.0"
+_VERSION="2.0.0"
 _PACKAGE="run-govulncheck"
 _DETAILS="Executes govulncheck to check for vulnerabilities in dependencies."
 
@@ -30,8 +30,6 @@ INDENT=" "
 
 VERBOSE=false
 
-INSTALL=false
-
 DISCOVER=false
 DECLARED=()
 
@@ -39,9 +37,6 @@ for FLAG in "$@"; do
     case "$FLAG" in
         --verbose | --v)
             VERBOSE=true
-            ;;
-        --install | --i)
-            INSTALL=true
             ;;
         --discover | --d)
             DISCOVER=true
@@ -58,22 +53,8 @@ for FLAG in "$@"; do
 done
 
 if ! command -v govulncheck &> /dev/null; then
-    if [[ "$INSTALL" == true ]]; then
-        echo -e "${GREEN}Installing govulncheck...${RESET}"
-
-        ensure_go_installed
-
-        go install golang.org/x/vuln/cmd/govulncheck@latest || exit 1
-        if ! command -v govulncheck &> /dev/null; then
-            echo -e "${RED}\ngovulncheck was installed but is not in PATH (add \$(go env GOPATH)/bin).${RESET}"
-            exit 1
-        fi
-
-        echo -e "${GREEN}govulncheck installed.${RESET}"
-    else
-        echo -e "${RED}\ngovulncheck could not be found. Please install it to proceed.${RESET}"
-        exit 1
-    fi
+    echo -e "${RED}\ngovulncheck could not be found. Please install it to proceed.${RESET}"
+    exit 1
 fi
 
 echo -e "${BOLD}\nRunning govulncheck...\n${RESET}"

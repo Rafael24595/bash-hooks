@@ -1,6 +1,6 @@
 #!/bin/bash
 
-_VERSION="1.4.0"
+_VERSION="2.0.0"
 _PACKAGE="run-linter"
 _DETAILS="Runs golangci-lint to find errors in staged Go files."
 
@@ -26,7 +26,6 @@ INDENT=" "
 
 VERBOSE=false
 
-INSTALL=false
 STRICT=false
 ENABLE=()
 
@@ -37,9 +36,6 @@ for FLAG in "$@"; do
     case "$FLAG" in
         --verbose | --v)
             VERBOSE=true
-            ;;
-        --install | --i)
-            INSTALL=true
             ;;
         --strict | --s)
             STRICT=true
@@ -62,22 +58,8 @@ for FLAG in "$@"; do
 done
 
 if ! command -v golangci-lint &> /dev/null; then
-    if [[ "$INSTALL" == true ]]; then
-        echo -e "${GREEN}Installing golangci-lint...${RESET}"
-
-        ensure_go_installed
-
-        go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest || exit 1
-        if ! command -v golangci-lint &> /dev/null; then
-            echo -e "${RED}\ngolangci-lint was installed but is not in PATH (add \$(go env GOPATH)/bin).${RESET}"
-            exit 1
-        fi
-
-        echo -e "${GREEN}golangci-lint installed.${RESET}"
-    else
-        echo -e "${RED}\ngolangci-lint could not be found. Please install it to proceed.${RESET}"
-        exit 1
-    fi
+    echo -e "${RED}\ngolangci-lint could not be found. Please install it to proceed.${RESET}"
+    exit 1
 fi
 
 echo -e "${BOLD}\nRunning golangci-lint...\n${RESET}"

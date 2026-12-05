@@ -419,7 +419,6 @@ Runs `golangci-lint` in every selected module and reports the issues of the stag
 | Flag | Description |
 |---|---|
 | `--verbose`, `--v` | Shows the full output of `golangci-lint` for each module. By default only the summary is shown. |
-| `--install`, `--i` | Installs the latest version of `golangci-lint` if it is not already installed. |
 | `--strict`, `--s` | Enables strict mode: any issue fails the check, whether its file is staged or not. |
 | `--enable=<lnt>`, `--e=<lnt>` | Enables a specific linter. Can be specified multiple times. Linters are combined into a comma-separated list. |
 | `--module=<path>`, `--m=<path>` | Lints the given modules. See [Go modules](#go-modules). |
@@ -440,7 +439,7 @@ The script exits with code `1` when any module failed.
 
 **Dependencies**
 
-- `golangci-lint` — `1.62.0` ([GitHub](https://github.com/golangci/golangci-lint)); `--path-prefix` is required.
+- `golangci-lint` — `1.62.0` ([GitHub](https://github.com/golangci/golangci-lint)); `--path-prefix` is required. It must be installed beforehand; see the [installation guide](https://golangci-lint.run/welcome/install/).
 
 #### `run-tests.sh`
 
@@ -506,7 +505,6 @@ Runs `govulncheck` on each selected Go module to check its dependencies for know
 | Flag | Description |
 |---|---|
 | `--verbose`, `--v` | Shows the full output of `govulncheck` for each module. By default only the summary is shown. |
-| `--install`, `--i` | Installs the latest version of `govulncheck` if it is not already installed. |
 | `--module=<path>`, `--m=<path>` | Scans the given modules. See [Go modules](#go-modules). |
 | `--discover`, `--d` | Scans every module of the repository. See [Go modules](#go-modules). |
 
@@ -526,7 +524,7 @@ The script exits with code `1` when any module failed.
 
 **Dependencies**
 
-- `govulncheck` — `v1.1.4` ([GitHub](https://github.com/golang/vuln))
+- `govulncheck` — `v1.1.4` ([GitHub](https://github.com/golang/vuln)). It must be installed beforehand, for example with `go install golang.org/x/vuln/cmd/govulncheck@v1.1.4`; `$(go env GOPATH)/bin` must be in `PATH`.
 
 #### `run-coverage-black-box.sh`
 
