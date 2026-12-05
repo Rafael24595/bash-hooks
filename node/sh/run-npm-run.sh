@@ -185,11 +185,7 @@ print_summary() {
         esac
 
         case "${RESULT_STATUS[I]}" in
-            passed)
-                RAN=$((RAN + 1))
-                ;;
             failed)
-                RAN=$((RAN + 1))
                 FAILED=$((FAILED + 1))
                 ;;
             missing-script | missing-package)
