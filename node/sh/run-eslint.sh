@@ -22,7 +22,6 @@ INDENT=" "
 
 ROOT_DIR=$(pwd)
 
-VERBOSE=false
 DISCOVER=false
 DECLARED=()
 
@@ -31,9 +30,6 @@ MAX_WARNINGS=false
 
 for FLAG in "$@"; do
     case "$FLAG" in
-        --verbose | --v)
-            VERBOSE=true
-            ;;
         --discover | --d)
             DISCOVER=true
             ;;
@@ -172,7 +168,7 @@ lint_package() {
 
     OUTPUT=${OUTPUT//"$ROOT_DIR/"/}
 
-    if [[ "$VERBOSE" == true ]] || [[ -n "$OUTPUT" ]]; then
+    if [[ -n "$OUTPUT" ]]; then
         indent "$INDENT" "$OUTPUT"
     fi
 

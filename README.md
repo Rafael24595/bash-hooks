@@ -628,11 +628,10 @@ Runs ESLint on the JavaScript and TypeScript files of one or more packages.
 | `--strict`, `--s` | Lints all the files of each package, not only the staged ones. |
 | `--force-all`, `--fa` | Alias of `--strict`. |
 | `--max-warnings` | Fails when ESLint reports any warning (`--max-warnings=0`). Without it, warnings are shown but do not fail the check. |
-| `--verbose`, `--v` | Accepted for consistency with the other scripts. ESLint prints nothing when there are no problems, so its output is always shown. |
 
 By default, only the staged JavaScript and TypeScript files are linted (`*.js`, `*.mjs`, `*.cjs`, `*.jsx`, `*.ts`, `*.mts`, `*.cts`, `*.tsx`); deleted files are left out. Each file belongs to the nearest of the selected packages, and ESLint runs once per package, from the package directory, so each package uses its own configuration. Packages without staged files are skipped and do not fail the check.
 
-The paths in the output are relative to the repository root. The warning limit of `--max-warnings` applies to each package, not to the total.
+ESLint prints nothing when there are no problems, so its output, when there is any, is always shown. The paths in the output are relative to the repository root. The warning limit of `--max-warnings` applies to each package, not to the total.
 
 Each package ends with one of these results:
 
