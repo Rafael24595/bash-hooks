@@ -26,8 +26,8 @@ VERBOSE=false
 DISCOVER=false
 DECLARED=()
 
-FORCE_ALL=false
 STRICT=false
+MAX_WARNINGS=false
 
 for FLAG in "$@"; do
     case "$FLAG" in
@@ -41,11 +41,11 @@ for FLAG in "$@"; do
             IFS=',' read -r -a PARTS <<< "${FLAG#*=}"
             DECLARED+=("${PARTS[@]}")
             ;;
-        --force-all | --fa)
-            FORCE_ALL=true
-            ;;
-        --strict | --s)
+        --strict | --s | --force-all | --fa)
             STRICT=true
+            ;;
+        --max-warnings)
+            MAX_WARNINGS=true
             ;;
         *)
             echo -e "${RED}\nError: unknown option: $FLAG${RESET}"
@@ -60,7 +60,7 @@ if ! command -v npx &> /dev/null; then
 fi
 
 ESLINT_ARGS=()
-if [[ "$STRICT" == true ]]; then
+if [[ "$MAX_WARNINGS" == true ]]; then
     ESLINT_ARGS+=("--max-warnings=0")
 fi
 
@@ -85,18 +85,18 @@ else
     echo -e "  ${GREEN}✓ Packages (${#PACKAGE_LIST[@]}): ${YELLOW}${JOINED_PACKAGES}${RESET}"
 fi
 
-if [[ "$FORCE_ALL" == true ]]; then
+if [[ "$STRICT" == true ]]; then
     echo -e "  ${GREEN}✓ All files will be checked.${RESET}"
 else
     echo -e "  ${GREEN}✓ Staged files will be checked.${RESET}"
 fi
 
-if [[ "$STRICT" == true ]]; then
+if [[ "$MAX_WARNINGS" == true ]]; then
     echo -e "  ${GREEN}✓ Warnings fail the check.${RESET}"
 fi
 
 STAGED_FILES=""
-if [[ "$FORCE_ALL" != true ]]; then
+if [[ "$STRICT" != true ]]; then
     STAGED_FILES=$(staged_node_files "$PACKAGES" --js --ts) || exit $?
 fi
 
@@ -147,7 +147,7 @@ lint_package() {
     fi
 
     FILES=(".")
-    if [[ "$FORCE_ALL" != true ]]; then
+    if [[ "$STRICT" != true ]]; then
         mapfile -t FILES < <(package_files "$PACKAGE")
 
         if (( ${#FILES[@]} == 0 )); then
